@@ -105,7 +105,7 @@ serviceAccounts:
 
 authzManifest:
   enabled: false
-  # JSON document parsed 1:1 by integrena-core load_cell_authz_directory() (json.loads)
+  # JSON document parsed 1:1 by integrena load_cell_authz_directory() (json.loads)
   content: |
     {
       "org_units": [

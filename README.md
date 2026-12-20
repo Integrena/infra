@@ -1,16 +1,16 @@
-# Integrena Infrastructure (`integrena-infra`)
+# Integrena Infrastructure (`infra`)
 
 **Cloud-Agnostic & Air-Gapped On-Premises Kubernetes Utility Cell Infrastructure (Managed BYOC GOLD Standard)**
 
-Owned and operated by Integrena Cloud & Platform Security Engineering. Strictly separated from `integrena-core` so utility InfoSec teams can audit infrastructure modules independently without exposing application IP.
+Owned and operated by Integrena Cloud & Platform Security Engineering. Strictly separated from `integrena` so utility InfoSec teams can audit infrastructure modules independently without exposing application IP.
 
 ## Managed BYOC Operating Model & 2-Layer Topology
 
 ```mermaid
 flowchart LR
   subgraph IntegrenaOps["Integrena Engineering (GitHub Org)"]
-    CoreRepo["integrena-core<br/>Signed OCI Images"]
-    InfraRepo["integrena-infra<br/>OpenTofu + integrena-cell OCI Chart"]
+    CoreRepo["integrena<br/>Signed OCI Images"]
+    InfraRepo["infra<br/>OpenTofu + integrena-cell OCI Chart"]
     CustRepo["utility-&lt;customer&gt;<br/>Config-Only Values &amp; Pins"]
     GHA["GitHub Actions (OIDC)<br/>Layer 1 OpenTofu Runner"]
   end

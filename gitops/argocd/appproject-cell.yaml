@@ -9,7 +9,7 @@ spec:
   description: "Single-Tenant Utility Cell GitOps Project (strictly scoped to local cluster)"
   sourceRepos:
     - "ghcr.io/integrena/charts"
-    - "https://github.com/Integrena/integrena-infra.git"
+    - "https://github.com/Integrena/infra.git"
     - "https://github.com/Integrena/utility-*.git"
   destinations:
     - namespace: "integrena-*"
@@ -34,7 +34,7 @@ spec:
         - p, proj:integrena-cell:integrena-ops, applications, action/*, integrena-cell/*, allow
         - p, proj:integrena-cell:integrena-ops, logs, get, integrena-cell/*, allow
       groups:
-        - integrena-infra-ops
+        - infra-ops
     - name: utility-readonly
       description: "Read-only audit visibility for customer InfoSec team"
       policies:

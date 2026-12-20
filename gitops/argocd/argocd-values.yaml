@@ -38,7 +38,7 @@ configs:
     policy.default: role:readonly
     policy.csv: |
       # Integrena Infra Engineers: non-destructive Sync/Diff/Rollback inside customer cell projects (no wildcard delete)
-      g, integrena-infra-ops, role:integrena-ops
+      g, infra-ops, role:integrena-ops
       p, role:integrena-ops, applications, get, integrena-cell/*, allow
       p, role:integrena-ops, applications, sync, integrena-cell/*, allow
       p, role:integrena-ops, applications, override, integrena-cell/*, allow

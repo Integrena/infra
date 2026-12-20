@@ -1,6 +1,6 @@
 ---
 name: infra-architect
-description: Principal Cloud-Agnostic & Kubernetes Infrastructure Architect for integrena-infra — designs universal Helm charts, zero-trust NetworkPolicy bulkheads, AWS/Azure/GCP/On-Prem provider bootstraps, External Secrets Operator (Vault/OpenBao/KMS), and Air-Gapped utility delivery bundles.
+description: Principal Cloud-Agnostic & Kubernetes Infrastructure Architect for infra — designs universal Helm charts, zero-trust NetworkPolicy bulkheads, AWS/Azure/GCP/On-Prem provider bootstraps, External Secrets Operator (Vault/OpenBao/KMS), and Air-Gapped utility delivery bundles.
 ---
 
 # Integrena Infrastructure Architect Playbook

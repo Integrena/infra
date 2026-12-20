@@ -20,7 +20,7 @@ In the Managed BYOC operating model, **Integrena operates deployments** while **
 ### AWS
 ```hcl
 module "cell_infra" {
-  source = "git::https://github.com/Integrena/integrena-infra.git//providers/aws?ref=v0.2.0"
+  source = "git::https://github.com/Integrena/infra.git//providers/aws?ref=v0.2.0"
 
   utility_id         = "acme-power"
   env                = "prod"
@@ -33,7 +33,7 @@ module "cell_infra" {
 ### Azure
 ```hcl
 module "cell_infra" {
-  source = "git::https://github.com/Integrena/integrena-infra.git//providers/azure?ref=v0.2.0"
+  source = "git::https://github.com/Integrena/infra.git//providers/azure?ref=v0.2.0"
 
   utility_id              = "acme-power"
   env                     = "prod"
@@ -46,7 +46,7 @@ module "cell_infra" {
 ### GCP
 ```hcl
 module "cell_infra" {
-  source = "git::https://github.com/Integrena/integrena-infra.git//providers/gcp?ref=v0.2.0"
+  source = "git::https://github.com/Integrena/infra.git//providers/gcp?ref=v0.2.0"
 
   project_id       = "acme-power-integrena-prod"
   utility_id       = "acme-power"
@@ -59,7 +59,7 @@ module "cell_infra" {
 ### On-Premises / Air-Gapped Kubernetes
 ```hcl
 module "cell_infra" {
-  source = "git::https://github.com/Integrena/integrena-infra.git//providers/onprem?ref=v0.2.0"
+  source = "git::https://github.com/Integrena/infra.git//providers/onprem?ref=v0.2.0"
 
   utility_id           = "state-discom"
   env                  = "prod"

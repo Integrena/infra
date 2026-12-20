@@ -1,4 +1,4 @@
-"""Static & schema contract tests for integrena-infra (SRP invariant per test)."""
+"""Static & schema contract tests for infra (SRP invariant per test)."""
 
 from __future__ import annotations
 

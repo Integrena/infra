@@ -65,7 +65,7 @@ seccompProfile:
 {{- end -}}
 
 {{/*
-Shared CellSettings environment variables matching integrena-core CellSettings.from_env() 1:1.
+Shared CellSettings environment variables matching integrena CellSettings.from_env() 1:1.
 */}}
 {{- define "integrena-cell.commonEnv" -}}
 - name: INTEGRENA_UTILITY_ID
