@@ -235,7 +235,6 @@ def test_oci_provider_hardening_controls() -> None:
         'access_type           = "NoPublicAccess"',
         'versioning            = "Enabled"',
         "object_events_enabled = true",
-        "is_bucket_key_enabled = true",
         "time_rule_locked = var.worm_rule_lock_at_utc",
         'cni_type = "OCI_VCN_IP_NATIVE"',
         "node_pool_pod_network_option_details {",

@@ -9,7 +9,6 @@ resource "oci_objectstorage_bucket" "data" {
   versioning            = "Enabled"
   object_events_enabled = true
   kms_key_id            = oci_kms_key.cell.id
-  is_bucket_key_enabled = true
 
   retention_rules {
     display_name = "medallion-worm-retention"
