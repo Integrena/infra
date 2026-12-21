@@ -13,7 +13,8 @@ In the Managed BYOC operating model, **Integrena operates deployments** while **
 1. **AWS:** Customer creates an IAM OIDC Identity Provider for `https://token.actions.githubusercontent.com` and grants a scoped deployment role (restricted by `sub: repo:Integrena/utility-<customer>:*`) that GitHub Actions assumes via `aws-actions/configure-aws-credentials`.
 2. **Azure:** Customer creates a User-Assigned Managed Identity or App Registration with a Federated Identity Credential scoped to `repo:Integrena/utility-<customer>:environment:prod` and assigns Contributor + User Access Administrator strictly on the dedicated Utility Cell Resource Group.
 3. **GCP:** Customer configures Workload Identity Federation scoped to `Integrena/utility-<customer>` bound to a dedicated Terraform Service Account inside the Utility Cell GCP Project.
-4. **On-Premises / Air-Gapped:** Customer provides an internal bastion / runner kubeconfig (or imports our signed `airgap-bundle/` tarball into private Harbor/Artifactory/Nexus) and applies `providers/onprem/` + `providers/onprem/manifests/`.
+4. **OCI (Oracle Cloud Infrastructure):** Customer creates a scoped OCI IAM Dynamic Group / Policy inside the dedicated Utility Cell compartment and stores the PostgreSQL admin password in OCI Vault (`psql_admin_password_secret_id`, zero plaintext secrets in HCL). Object Storage exposes its S3-compatible endpoint directly (`object_store_scheme = "s3"`). *Note: OCI Streaming caps message retention at 7 days (`168h`); utilities requiring 30-day DLQ retention on OCI should deploy Strimzi Kafka on OKE via `providers/onprem/manifests/kafka-cluster.yaml`.*
+5. **On-Premises / Air-Gapped:** Customer provides an internal bastion / runner kubeconfig (or imports our signed `airgap-bundle/` tarball into private Harbor/Artifactory/Nexus) and applies `providers/onprem/` + `providers/onprem/manifests/`.
 
 ## Example Usage (from `utility-<customer>/infra/main.tf`)
 
@@ -53,6 +54,23 @@ module "cell_infra" {
   env              = "prod"
   region           = "us-central1"
   bootstrap_argocd = true
+}
+```
+
+### OCI (Oracle Cloud Infrastructure)
+```hcl
+module "cell_infra" {
+  source = "git::https://github.com/Integrena/infra.git//providers/oci?ref=v0.2.0"
+
+  compartment_id                = var.compartment_id
+  tenancy_ocid                  = var.tenancy_ocid
+  region                        = "ap-mumbai-1"
+  availability_domain           = var.availability_domain
+  utility_id                    = "acme-power"
+  env                           = "prod"
+  oke_node_image_id             = var.oke_node_image_id
+  psql_admin_password_secret_id = var.psql_admin_password_secret_id
+  bootstrap_argocd              = true
 }
 ```
 
