@@ -50,6 +50,8 @@ spec:
     topicOperator: {}
     userOperator: {}
 ---
+# Canonical topic contract: integrena/solutions/energy/.../contracts/queues.py (UtilityTopic)
+# and pubsub.topics.dlq_topic_for (DLQ topics retained 30 days / 2592000000 ms for forensic replay).
 apiVersion: kafka.strimzi.io/v1beta2
 kind: KafkaTopic
 metadata:
@@ -62,4 +64,46 @@ spec:
   replicas: 3
   config:
     retention.ms: 604800000
+    min.insync.replicas: 2
+---
+apiVersion: kafka.strimzi.io/v1beta2
+kind: KafkaTopic
+metadata:
+  name: energy.outages.realtime.dlq
+  namespace: integrena-platform
+  labels:
+    strimzi.io/cluster: integrena-kafka
+spec:
+  partitions: 8
+  replicas: 3
+  config:
+    retention.ms: 2592000000
+    min.insync.replicas: 2
+---
+apiVersion: kafka.strimzi.io/v1beta2
+kind: KafkaTopic
+metadata:
+  name: energy.commands.inbound
+  namespace: integrena-platform
+  labels:
+    strimzi.io/cluster: integrena-kafka
+spec:
+  partitions: 8
+  replicas: 3
+  config:
+    retention.ms: 604800000
+    min.insync.replicas: 2
+---
+apiVersion: kafka.strimzi.io/v1beta2
+kind: KafkaTopic
+metadata:
+  name: energy.commands.inbound.dlq
+  namespace: integrena-platform
+  labels:
+    strimzi.io/cluster: integrena-kafka
+spec:
+  partitions: 4
+  replicas: 3
+  config:
+    retention.ms: 2592000000
     min.insync.replicas: 2
