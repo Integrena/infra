@@ -1,0 +1,110 @@
+{{- if .Values.workers.batch.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-batch-worker
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    app.kubernetes.io/name: integrena-batch-worker
+    integrena.io/bulkhead: batch
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  replicas: {{ .Values.workers.batch.replicaCount }}
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: integrena-batch-worker
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        {{- include "integrena-cell.labels" . | nindent 8 }}
+        app.kubernetes.io/name: integrena-batch-worker
+        integrena.io/bulkhead: batch
+    spec:
+      serviceAccountName: {{ .Release.Name }}-batch
+      automountServiceAccountToken: false
+      {{- include "integrena-cell.imagePullSecrets" . | nindent 6 }}
+      securityContext:
+        {{- include "integrena-cell.podSecurityContext" . | nindent 8 }}
+      {{- include "integrena-cell.topologySpread" (dict "name" "integrena-batch-worker" "instance" .Release.Name) | nindent 6 }}
+      terminationGracePeriodSeconds: 120
+      containers:
+        - name: batch-worker
+          image: {{ include "integrena-cell.image" (dict "registry" .Values.global.imageRegistry "airgapMirror" .Values.global.airgapMirrorRegistry "image" .Values.workers.image) | quote }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          args:
+            {{- toYaml .Values.workers.batch.args | nindent 12 }}
+          env:
+            {{- include "integrena-cell.commonEnv" . | nindent 12 }}
+            - name: INTEGRENA_WORKER_TIER
+              value: "batch"
+            - name: OTEL_SERVICE_NAME
+              value: "{{ .Values.global.utilityId }}-batch-worker"
+            # optional: true supports passwordless IAM federation (AWS IRSA / GCP Workload Identity / Azure WI)
+            - name: INTEGRENA_OBJECT_STORE_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.externalSecrets.objectStoreSecretName | quote }}
+                  key: access_key
+                  optional: true
+            - name: INTEGRENA_OBJECT_STORE_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.externalSecrets.objectStoreSecretName | quote }}
+                  key: secret_key
+                  optional: true
+            {{- with .Values.workers.batch.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          resources:
+            {{- toYaml .Values.workers.batch.resources | nindent 12 }}
+          livenessProbe:
+            exec:
+              command:
+                {{- toYaml .Values.workers.probeCommand | nindent 16 }}
+            initialDelaySeconds: 15
+            periodSeconds: 30
+            timeoutSeconds: 5
+          readinessProbe:
+            exec:
+              command:
+                {{- toYaml .Values.workers.probeCommand | nindent 16 }}
+            initialDelaySeconds: 10
+            periodSeconds: 20
+            timeoutSeconds: 5
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: cell-secrets
+              mountPath: /var/run/integrena/secrets
+              readOnly: true
+          securityContext:
+            {{- include "integrena-cell.containerSecurityContext" . | nindent 12 }}
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
+        - name: cell-secrets
+          secret:
+            secretName: {{ .Values.externalSecrets.cellSecretsName | quote }}
+            optional: {{ not .Values.externalSecrets.enabled }}
+{{- if gt (int .Values.workers.batch.minAvailable) 0 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ .Release.Name }}-batch-worker
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    app.kubernetes.io/name: integrena-batch-worker
+    integrena.io/bulkhead: batch
+spec:
+  minAvailable: {{ .Values.workers.batch.minAvailable }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: integrena-batch-worker
+      app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end }}
+{{- end }}

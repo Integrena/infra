@@ -1,0 +1,141 @@
+suite: API, AuthZ, Migrator, and Optional Component Security
+templates:
+  - api-deployment.yaml
+  - authz-manifest-configmap.yaml
+  - db-migrator-job.yaml
+  - optional-components.yaml
+tests:
+  - it: enforces Restricted PSS and /readyz readiness probe on API Deployment
+    template: api-deployment.yaml
+    documentIndex: 0
+    asserts:
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+      - equal:
+          path: spec.template.spec.securityContext.runAsNonRoot
+          value: true
+      - equal:
+          path: spec.template.spec.securityContext.seccompProfile.type
+          value: RuntimeDefault
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.allowPrivilegeEscalation
+          value: false
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+      - contains:
+          path: spec.template.spec.containers[0].securityContext.capabilities.drop
+          content: ALL
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.path
+          value: /readyz
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTEGRENA_INSTANCE_ID
+            value: "reference-sandbox"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTEGRENA_OIDC_AUDIENCE
+            value: "integrena-api"
+
+  - it: adds checksum/authz-manifest rollout annotation when authzManifest is enabled
+    template: api-deployment.yaml
+    documentIndex: 0
+    set:
+      authzManifest.enabled: true
+    asserts:
+      - isNotEmpty:
+          path: spec.template.metadata.annotations["checksum/authz-manifest"]
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTEGRENA_AUTHZ_MANIFEST_PATH
+            value: "/etc/integrena/authz/manifest.json"
+
+  - it: renders JSON AuthZ manifest ConfigMap when authzManifest is enabled
+    template: authz-manifest-configmap.yaml
+    set:
+      authzManifest.enabled: true
+    asserts:
+      - isKind:
+          of: ConfigMap
+      - isNotEmpty:
+          path: data["manifest.json"]
+
+  - it: pins immutable digest when image.digest is configured
+    template: api-deployment.yaml
+    documentIndex: 0
+    set:
+      api.image.digest: "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: "ghcr.io/integrena/integrena-api@sha256:1111111111111111111111111111111111111111111111111111111111111111"
+
+  - it: resolves third-party optional components from docker.io by default
+    template: optional-components.yaml
+    set:
+      optionalComponents.sftpgo.enabled: true
+      optionalComponents.polarisIcebergCatalog.enabled: true
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: "docker.io/drakkan/sftpgo:v2.6.6-alpine"
+        documentIndex: 0
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: "RELEASE-NAME-sftpgo"
+        documentIndex: 0
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: "docker.io/apache/polaris:0.9.0-incubating"
+        documentIndex: 2
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: "RELEASE-NAME-polaris"
+        documentIndex: 2
+
+  - it: overrides all registries when global.airgapMirrorRegistry is set
+    template: optional-components.yaml
+    set:
+      global.airgapMirrorRegistry: "harbor.utility.local/mirror"
+      optionalComponents.sftpgo.enabled: true
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: "harbor.utility.local/mirror/drakkan/sftpgo:v2.6.6-alpine"
+        documentIndex: 0
+
+  - it: runs db-migrator with runtime.migrate multi-head CLI
+    template: db-migrator-job.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].command
+          value:
+            - python
+            - -m
+            - runtime.migrate
+            - -c
+            - /app/migrations/alembic.ini
+            - upgrade
+            - heads
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTEGRENA_INSTANCE_ID
+            value: "reference-sandbox"
+
+  - it: omits PodDisruptionBudget when minAvailable is 0
+    template: api-deployment.yaml
+    set:
+      api.replicaCount: 1
+      api.minAvailable: 0
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: Deployment
+        documentIndex: 0

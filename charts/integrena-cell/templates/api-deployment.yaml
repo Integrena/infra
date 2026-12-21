@@ -1,0 +1,138 @@
+{{- if .Values.api.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-api
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    app.kubernetes.io/name: integrena-api
+    integrena.io/bulkhead: api
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  replicas: {{ .Values.api.replicaCount }}
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: integrena-api
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        {{- include "integrena-cell.labels" . | nindent 8 }}
+        app.kubernetes.io/name: integrena-api
+        integrena.io/bulkhead: api
+      {{- if .Values.authzManifest.enabled }}
+      annotations:
+        checksum/authz-manifest: {{ .Values.authzManifest.content | sha256sum }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ .Release.Name }}-api
+      automountServiceAccountToken: false
+      {{- include "integrena-cell.imagePullSecrets" . | nindent 6 }}
+      securityContext:
+        {{- include "integrena-cell.podSecurityContext" . | nindent 8 }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: integrena-api
+              app.kubernetes.io/instance: {{ .Release.Name }}
+      terminationGracePeriodSeconds: 35
+      containers:
+        - name: api
+          image: {{ include "integrena-cell.image" (dict "registry" .Values.global.imageRegistry "airgapMirror" .Values.global.airgapMirrorRegistry "image" .Values.api.image) | quote }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          env:
+            {{- include "integrena-cell.commonEnv" . | nindent 12 }}
+            - name: OTEL_SERVICE_NAME
+              value: "{{ .Values.global.utilityId }}-integrena-api"
+            # optional: true supports passwordless IAM federation (AWS IRSA / GCP Workload Identity / Azure WI)
+            - name: INTEGRENA_OBJECT_STORE_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.externalSecrets.objectStoreSecretName | quote }}
+                  key: access_key
+                  optional: true
+            - name: INTEGRENA_OBJECT_STORE_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.externalSecrets.objectStoreSecretName | quote }}
+                  key: secret_key
+                  optional: true
+            {{- with .Values.api.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.api.service.port }}
+              protocol: TCP
+          resources:
+            {{- toYaml .Values.api.resources | nindent 12 }}
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: cell-secrets
+              mountPath: /var/run/integrena/secrets
+              readOnly: true
+            {{- if .Values.authzManifest.enabled }}
+            - name: authz-manifest
+              mountPath: /etc/integrena/authz
+              readOnly: true
+            {{- end }}
+          securityContext:
+            {{- include "integrena-cell.containerSecurityContext" . | nindent 12 }}
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: cell-secrets
+          secret:
+            secretName: {{ .Values.externalSecrets.cellSecretsName | quote }}
+            optional: {{ not .Values.externalSecrets.enabled }}
+        {{- if .Values.authzManifest.enabled }}
+        - name: authz-manifest
+          configMap:
+            name: {{ .Release.Name }}-authz-manifest
+        {{- end }}
+{{- if gt (int .Values.api.minAvailable) 0 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ .Release.Name }}-api
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    app.kubernetes.io/name: integrena-api
+    integrena.io/bulkhead: api
+spec:
+  minAvailable: {{ .Values.api.minAvailable }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: integrena-api
+      app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end }}
+{{- end }}

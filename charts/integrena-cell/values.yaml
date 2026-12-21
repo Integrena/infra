@@ -1,27 +1,135 @@
-# Safe, cloud-agnostic defaults for a Single-Tenant Utility Cell
+# Cloud-agnostic, zero-trust defaults for a Single-Tenant Utility Cell
+# Compatible with AWS EKS, Azure AKS, GCP GKE, Red Hat OpenShift, Rancher RKE2, and Air-Gapped K8s.
+
 global:
   utilityId: "reference-sandbox"
   env: "dev"
   imageRegistry: "ghcr.io/integrena"
+  # When non-empty (e.g. "harbor.utility.local/mirror"), overrides BOTH first-party and third-party image registries.
+  airgapMirrorRegistry: ""
   imagePullPolicy: IfNotPresent
+  imagePullSecrets: []
+  cellOrgUnitId: "opco_root"
+  commonLabels: {}
 
 security:
   enableNetworkPolicies: true
   runAsNonRoot: true
   runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
   readOnlyRootFilesystem: true
+  dnsNamespaceSelector:
+    kubernetes.io/metadata.name: kube-system
+  ingressNamespaceSelector:
+    kubernetes.io/metadata.name: ingress-nginx
+  # Namespace hosting cluster-internal platform operators (On-Prem CloudNativePG, Strimzi, MinIO, Temporal, Keycloak)
+  platformNamespaceSelector:
+    kubernetes.io/metadata.name: integrena-platform
+  # Namespace hosting OTel Collector / Prometheus
+  observabilityNamespaceSelector:
+    kubernetes.io/metadata.name: observability
+  # Explicit VPC/PrivateLink CIDR allowlists for cloud-managed endpoints
+  databaseEgressCidrs:
+    - "10.0.0.0/8"
+  kafkaEgressCidrs:
+    - "10.0.0.0/8"
+  objectStoreEgressCidrs:
+    - "10.0.0.0/8"
+  oidcEgressCidrs:
+    - "10.0.0.0/8"
+  # Explicit external connector / ERP / vendor PrivateLink or VPN CIDRs reachable ONLY by default & egress workers
+  egressExternalCidrs:
+    - "10.0.0.0/8"
+  # Explicit critical-path external endpoint CIDRs reachable ONLY by critical-tier workers
+  criticalExternalCidrs:
+    - "10.0.0.0/8"
+  # Optional SFTP inbound CIDRs (e.g. utility HES SFTP drop sources) when optionalComponents.sftpgo.enabled=true
+  sftpIngressCidrs:
+    - "10.0.0.0/8"
+
+endpoints:
+  temporalAddress: "temporal.integrena-platform.svc.cluster.local:7233"
+  temporalNamespace: "default"
+  kafkaBootstrapServers: "kafka.integrena-platform.svc.cluster.local:9093"
+  objectStoreScheme: "s3"
+  objectStoreEndpoint: "https://s3.utility.internal"
+  objectStoreBucket: "integrena-data"
+  objectStoreAllowHttp: false
+  icebergRestUri: "https://polaris.utility.internal/api/catalog"
+  oidcIssuerUrl: "https://idp.utility.internal/realms/integrena"
+  oidcJwksUri: "https://idp.utility.internal/realms/integrena/protocol/openid-connect/certs"
+  oidcAudience: "integrena-api"
+  trustedProxyCidrs: "10.0.0.0/8"
+  clickhouseUrl: ""
+  otelExporterOtlpEndpoint: "http://otel-collector.observability.svc.cluster.local:4317"
 
 externalSecrets:
   enabled: true
+  refreshInterval: "15m"
+  databaseSecretName: "integrena-db-credentials"
+  cellSecretsName: "integrena-cell-secrets"
+  objectStoreSecretName: "integrena-object-store-credentials"
+  egressMtlsSecretName: "integrena-egress-mtls-certs"
   secretStoreRef:
     kind: ClusterSecretStore
     name: utility-secret-store
+  remoteKeys:
+    databaseUrl: "integrena/database/url"
+    oidcClientSecret: "integrena/oidc/client_secret"
+    objectStoreAccessKey: "integrena/object_store/access_key"
+    objectStoreSecretKey: "integrena/object_store/secret_key"
+    egressMtlsCert: "integrena/egress/mtls_client_cert_pem"
+    egressMtlsKey: "integrena/egress/mtls_client_key_pem"
+    egressCaBundle: "integrena/egress/ca_bundle_pem"
 
-opsApi:
+serviceAccounts:
+  api:
+    annotations: {}
+  web:
+    annotations: {}
+  stream:
+    annotations: {}
+  critical:
+    annotations: {}
+  default:
+    annotations: {}
+  batch:
+    annotations: {}
+  migrator:
+    annotations: {}
+  sftpgo:
+    annotations: {}
+  polaris:
+    annotations: {}
+
+authzManifest:
+  enabled: false
+  # JSON document parsed 1:1 by integrena load_cell_authz_directory() (json.loads)
+  content: |
+    {
+      "org_units": [
+        {
+          "org_unit_id": "opco_root",
+          "name": "Utility Root",
+          "level": "OPERATING_COMPANY",
+          "hierarchy_path": "opco_root"
+        }
+      ],
+      "roles": [],
+      "principals": [],
+      "policy_rules": []
+    }
+
+api:
+  enabled: true
   replicaCount: 2
+  minAvailable: 1
   image:
-    repository: integrena-ops-api
-    tag: "0.1.0"
+    registry: ""
+    repository: integrena-api
+    tag: "0.2.0"
+    digest: ""
   service:
     type: ClusterIP
     port: 8000
@@ -29,43 +137,239 @@ opsApi:
     requests:
       cpu: "250m"
       memory: "512Mi"
+      ephemeral-storage: "256Mi"
     limits:
+      cpu: "1000m"
       memory: "1Gi"
+      ephemeral-storage: "512Mi"
+  extraEnv: []
+
+web:
+  enabled: true
+  replicaCount: 2
+  minAvailable: 1
+  image:
+    registry: ""
+    repository: integrena-web
+    tag: "0.2.0"
+    digest: ""
+  service:
+    type: ClusterIP
+    port: 8080
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+      ephemeral-storage: "128Mi"
+    limits:
+      cpu: "500m"
+      memory: "256Mi"
+      ephemeral-storage: "256Mi"
+
+ingress:
+  enabled: false
+  className: "nginx"
+  host: "ops.utility.internal"
+  tlsSecretName: "integrena-ops-tls"
+  annotations: {}
+
+migrations:
+  enabled: true
+  useArgoPreSyncHook: true
+  backoffLimit: 3
+  activeDeadlineSeconds: 600
+  ttlSecondsAfterFinished: 600
+  image:
+    registry: ""
+    repository: integrena-runtime
+    tag: "0.2.0"
+    digest: ""
+  command:
+    - "python"
+    - "-m"
+    - "runtime.migrate"
+    - "-c"
+    - "/app/migrations/alembic.ini"
+    - "upgrade"
+    - "heads"
+  resources:
+    requests:
+      cpu: "250m"
+      memory: "512Mi"
+      ephemeral-storage: "256Mi"
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+      ephemeral-storage: "512Mi"
 
 workers:
-  stormOutage:
+  image:
+    registry: ""
+    repository: integrena-runtime
+    tag: "0.2.0"
+    digest: ""
+  probeCommand:
+    - "sh"
+    - "-c"
+    - "kill -0 1"
+  # All domain workflows execute inside this fixed set of SLA/resource bulkheads.
+  # Adding new workflows NEVER adds new Kubernetes Deployments; assign workflows to a tier.
+  # Args are passed to ENTRYPOINT ["python", "-m"] in Dockerfile.runtime.
+  stream:
     enabled: true
+    autoscalingEnabled: true
     replicaCount: 2
+    minReplicas: 2
     maxReplicas: 30
+    minAvailable: 1
+    targetCpuUtilizationPercentage: 70
+    # Optional single-trigger filters (topic/consumerGroup require trigger to be set).
+    trigger: ""
+    topic: ""
+    consumerGroup: ""
+    connection: ""
+    keda:
+      enabled: false
+      topic: ""
+      consumerGroup: ""
+      lagThreshold: "500"
+      pollingInterval: 10
+      cooldownPeriod: 120
+      # Required TLS/SASL settings for production cloud brokers (AWS MSK, Event Hubs, OCI Streaming, Strimzi).
+      tls: "enable"
+      authenticationRef:
+        name: ""
+        kind: "TriggerAuthentication"
     resources:
       requests:
         cpu: "500m"
         memory: "1Gi"
+        ephemeral-storage: "256Mi"
       limits:
+        cpu: "1500m"
         memory: "2Gi"
-  amiBulk:
+        ephemeral-storage: "512Mi"
+    extraEnv: []
+  critical:
     enabled: true
+    autoscalingEnabled: true
     replicaCount: 2
+    minReplicas: 2
+    maxReplicas: 20
+    minAvailable: 1
+    targetCpuUtilizationPercentage: 70
+    args:
+      - "worker"
+      - "temporal"
+      - "--tier"
+      - "critical"
     resources:
       requests:
-        cpu: "2000m"
-        memory: "4Gi"
+        cpu: "500m"
+        memory: "1Gi"
+        ephemeral-storage: "256Mi"
       limits:
-        memory: "8Gi"
-  commandErp:
+        cpu: "1500m"
+        memory: "2Gi"
+        ephemeral-storage: "512Mi"
+    extraEnv: []
+  default:
     enabled: true
     replicaCount: 2
+    minAvailable: 1
+    args:
+      - "worker"
+      - "temporal"
+      - "--tier"
+      - "default"
     resources:
       requests:
         cpu: "1000m"
         memory: "2Gi"
+        ephemeral-storage: "256Mi"
       limits:
+        cpu: "2000m"
         memory: "4Gi"
+        ephemeral-storage: "512Mi"
+    extraEnv: []
+  batch:
+    enabled: true
+    replicaCount: 2
+    minAvailable: 1
+    args:
+      - "worker"
+      - "temporal"
+      - "--tier"
+      - "batch"
+    resources:
+      requests:
+        cpu: "2000m"
+        memory: "4Gi"
+        ephemeral-storage: "2Gi"
+      limits:
+        cpu: "4000m"
+        memory: "8Gi"
+        ephemeral-storage: "4Gi"
+    extraEnv: []
+  # Optional dynamic per-connection rate-limited egress bulkheads (e.g. external vendor APIs @ 10 req/s).
+  # Example entry (args auto-derive to ["worker", "temporal", "--egress", "<slug>", "--max-rps", "<rps>"] if omitted):
+  #   - slug: "itron"
+  #     replicaCount: 2
+  #     minAvailable: 1
+  #     maxRequestsPerSecond: 10
+  #     resources:
+  #       requests: { cpu: "500m", memory: "1Gi", ephemeral-storage: "256Mi" }
+  #       limits: { cpu: "1000m", memory: "2Gi", ephemeral-storage: "512Mi" }
+  egress: []
 
 optionalComponents:
   sftpgo:
-    enabled: true
+    enabled: false
+    replicaCount: 1
+    image:
+      registry: "docker.io"
+      repository: drakkan/sftpgo
+      tag: "v2.6.6-alpine"
+      digest: ""
+    servicePort: 2022
+    resources:
+      requests:
+        cpu: "250m"
+        memory: "256Mi"
+        ephemeral-storage: "256Mi"
+      limits:
+        cpu: "1000m"
+        memory: "1Gi"
+        ephemeral-storage: "1Gi"
   polarisIcebergCatalog:
-    enabled: true
+    enabled: false
+    replicaCount: 1
+    image:
+      registry: "docker.io"
+      repository: apache/polaris
+      tag: "0.9.0-incubating"
+      digest: ""
+    servicePort: 8181
+    resources:
+      requests:
+        cpu: "500m"
+        memory: "1Gi"
+        ephemeral-storage: "256Mi"
+      limits:
+        cpu: "2000m"
+        memory: "2Gi"
+        ephemeral-storage: "512Mi"
   clickhouseHotSink:
     enabled: false
+
+observability:
+  serviceMonitor:
+    enabled: false
+    interval: "30s"
+    scrapeTimeout: "10s"
+    labels: {}
+  prometheusRules:
+    enabled: false
+    labels: {}
+    stormLatencySlaSeconds: 5
+    quarantineRatioThreshold: 0.05

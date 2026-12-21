@@ -1,0 +1,221 @@
+suite: Generic SLA Bulkhead Worker Isolation
+templates:
+  - worker-stream.yaml
+  - worker-critical.yaml
+  - worker-default.yaml
+  - worker-batch.yaml
+  - worker-egress.yaml
+tests:
+  - it: omits spec.replicas on stream worker when autoscalingEnabled is true
+    template: worker-stream.yaml
+    documentIndex: 0
+    asserts:
+      - isNull:
+          path: spec.replicas
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+      - equal:
+          path: spec.template.spec.securityContext.runAsNonRoot
+          value: true
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.allowPrivilegeEscalation
+          value: false
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+      - contains:
+          path: spec.template.spec.containers[0].securityContext.capabilities.drop
+          content: ALL
+      - isNotEmpty:
+          path: spec.template.spec.topologySpreadConstraints
+      - notContains:
+          path: spec.template.spec.volumes
+          content:
+            name: egress-mtls-certs
+      - equal:
+          path: spec.template.spec.containers[0].args
+          value:
+            - worker
+            - stream
+
+  - it: derives stream CLI flags from structured values without duplicate env vars
+    template: worker-stream.yaml
+    documentIndex: 0
+    set:
+      workers.stream.trigger: "outages"
+      workers.stream.topic: "custom.outages"
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].args
+          value:
+            - worker
+            - stream
+            - --trigger
+            - outages
+            - --topic
+            - custom.outages
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTEGRENA_STREAM_TRIGGER
+            value: "outages"
+
+  - it: renders KEDA ScaledObject with TLS and TriggerAuthentication on stream worker
+    template: worker-stream.yaml
+    set:
+      workers.stream.keda.enabled: true
+      workers.stream.keda.topic: "energy.outages.realtime"
+      workers.stream.keda.consumerGroup: "integrena-stream-workers"
+      workers.stream.keda.tls: "enable"
+      workers.stream.keda.authenticationRef:
+        name: "kafka-trigger-auth"
+        kind: "TriggerAuthentication"
+    asserts:
+      - hasDocuments:
+          count: 3
+      - isKind:
+          of: ScaledObject
+        documentIndex: 2
+      - equal:
+          path: spec.triggers[0].metadata.tls
+          value: "enable"
+        documentIndex: 2
+      - equal:
+          path: spec.triggers[0].authenticationRef.name
+          value: "kafka-trigger-auth"
+        documentIndex: 2
+
+  - it: enforces Restricted PSS and isolates mTLS off critical worker
+    template: worker-critical.yaml
+    documentIndex: 0
+    asserts:
+      - isNull:
+          path: spec.replicas
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+      - equal:
+          path: spec.template.spec.securityContext.runAsNonRoot
+          value: true
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+      - isNotEmpty:
+          path: spec.template.spec.topologySpreadConstraints
+      - notContains:
+          path: spec.template.spec.volumes
+          content:
+            name: egress-mtls-certs
+      - equal:
+          path: spec.template.spec.containers[0].args
+          value:
+            - worker
+            - temporal
+            - --tier
+            - critical
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTEGRENA_WORKER_TIER
+            value: "critical"
+
+  - it: mounts egress mTLS secret read-only on default worker
+    template: worker-default.yaml
+    documentIndex: 0
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext.runAsNonRoot
+          value: true
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+      - isNotEmpty:
+          path: spec.template.spec.topologySpreadConstraints
+      - equal:
+          path: spec.template.spec.containers[0].args
+          value:
+            - worker
+            - temporal
+            - --tier
+            - default
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: egress-mtls-certs
+            mountPath: /var/run/integrena/mtls
+            readOnly: true
+
+  - it: isolates mTLS off batch worker with Restricted PSS
+    template: worker-batch.yaml
+    documentIndex: 0
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext.runAsNonRoot
+          value: true
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+      - isNotEmpty:
+          path: spec.template.spec.topologySpreadConstraints
+      - notContains:
+          path: spec.template.spec.volumes
+          content:
+            name: egress-mtls-certs
+      - equal:
+          path: spec.template.spec.containers[0].args
+          value:
+            - worker
+            - temporal
+            - --tier
+            - batch
+
+  - it: derives egress worker CLI args from slug without duplicate env vars
+    template: worker-egress.yaml
+    set:
+      workers.egress:
+        - slug: "itron"
+          replicaCount: 2
+          minAvailable: 1
+          maxRequestsPerSecond: 10
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "1Gi"
+            limits:
+              cpu: "1000m"
+              memory: "2Gi"
+    asserts:
+      - hasDocuments:
+          count: 3
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-egress-itron-worker
+        documentIndex: 1
+      - equal:
+          path: spec.template.spec.securityContext.runAsNonRoot
+          value: true
+        documentIndex: 1
+      - isNotEmpty:
+          path: spec.template.spec.topologySpreadConstraints
+        documentIndex: 1
+      - equal:
+          path: spec.template.spec.containers[0].args
+          value:
+            - worker
+            - temporal
+            - --egress
+            - itron
+            - --max-rps
+            - "10"
+        documentIndex: 1
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTEGRENA_EGRESS_SLUG
+            value: "itron"
+        documentIndex: 1
+      - equal:
+          path: metadata.labels["integrena.io/egress-slug"]
+          value: "itron"
+        documentIndex: 2

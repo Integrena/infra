@@ -1,10 +1,300 @@
 {{- if .Values.security.enableNetworkPolicies }}
+# 1. Default-deny ALL Ingress and Egress across the entire Utility Cell namespace
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: {{ .Release.Name }}-default-deny-ingress
+  name: {{ .Release.Name }}-default-deny-all
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
 spec:
   podSelector: {}
   policyTypes:
     - Ingress
+    - Egress
+---
+# 2. Allow cluster DNS (UDP/TCP 53) for all cell pods
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-allow-dns-egress
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              {{- toYaml .Values.security.dnsNamespaceSelector | nindent 14 }}
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+# 3. API bulkhead: Ingress ONLY from internal ingress controller (and optional observability); Egress ONLY to PG, Object Store, OIDC, Temporal, Polaris, OTel
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-bulkhead-api
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    integrena.io/bulkhead: api
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: integrena-api
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              {{- toYaml .Values.security.ingressNamespaceSelector | nindent 14 }}
+        {{- if .Values.observability.serviceMonitor.enabled }}
+        - namespaceSelector:
+            matchLabels:
+              {{- toYaml .Values.security.observabilityNamespaceSelector | nindent 14 }}
+        {{- end }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.api.service.port }}
+  egress:
+    {{- include "integrena-cell.netpol.egress.postgres" . | nindent 4 }}
+    {{- include "integrena-cell.netpol.egress.objectStore" . | nindent 4 }}
+    - to:
+        {{- range .Values.security.oidcEgressCidrs }}
+        - ipBlock:
+            cidr: {{ . | quote }}
+        {{- end }}
+        - namespaceSelector:
+            matchLabels:
+              {{- toYaml .Values.security.platformNamespaceSelector | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: 443
+    {{- include "integrena-cell.netpol.egress.temporal" . | nindent 4 }}
+    {{- include "integrena-cell.netpol.egress.polaris" . | nindent 4 }}
+    {{- include "integrena-cell.netpol.egress.otel" . | nindent 4 }}
+---
+# 4. Web UI bulkhead: Ingress ONLY from internal ingress controller; ZERO application egress
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-bulkhead-web
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    integrena.io/bulkhead: web
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: integrena-web
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              {{- toYaml .Values.security.ingressNamespaceSelector | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.web.service.port }}
+---
+# 5. Stream bridge bulkhead: Egress ONLY to Kafka, PostgreSQL, Temporal, and OTel (NO S3 or external CIDRs)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-bulkhead-stream
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    integrena.io/bulkhead: stream
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: integrena-stream-worker
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes:
+    - Egress
+  egress:
+    {{- include "integrena-cell.netpol.egress.postgres" . | nindent 4 }}
+    {{- include "integrena-cell.netpol.egress.kafka" . | nindent 4 }}
+    {{- include "integrena-cell.netpol.egress.temporal" . | nindent 4 }}
+    {{- include "integrena-cell.netpol.egress.otel" . | nindent 4 }}
+---
+# 6. Critical-tier bulkhead: Egress ONLY to PG, Temporal, allowlisted critical external CIDRs (443), and OTel (NO S3)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-bulkhead-critical
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    integrena.io/bulkhead: critical
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: integrena-critical-worker
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes:
+    - Egress
+  egress:
+    {{- include "integrena-cell.netpol.egress.postgres" . | nindent 4 }}
+    {{- include "integrena-cell.netpol.egress.cidrs" (dict "cidrs" .Values.security.criticalExternalCidrs "ports" (list 443)) | nindent 4 }}
+    {{- include "integrena-cell.netpol.egress.temporal" . | nindent 4 }}
+    {{- include "integrena-cell.netpol.egress.otel" . | nindent 4 }}
+---
+# 7. Batch-tier bulkhead: Egress ONLY to S3/MinIO, Polaris Iceberg, PG, Temporal, OTel (NO external connector access)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-bulkhead-batch
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    integrena.io/bulkhead: batch
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: integrena-batch-worker
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes:
+    - Egress
+  egress:
+    {{- include "integrena-cell.netpol.egress.postgres" . | nindent 4 }}
+    {{- include "integrena-cell.netpol.egress.objectStore" . | nindent 4 }}
+    {{- include "integrena-cell.netpol.egress.temporal" . | nindent 4 }}
+    {{- include "integrena-cell.netpol.egress.polaris" . | nindent 4 }}
+    {{- include "integrena-cell.netpol.egress.otel" . | nindent 4 }}
+---
+# 8. Default-tier bulkhead: Egress ONLY to allowlisted external connector CIDRs (443/8443), PG, Temporal, OTel
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-bulkhead-default
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    integrena.io/bulkhead: default
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: integrena-default-worker
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes:
+    - Egress
+  egress:
+    {{- include "integrena-cell.netpol.egress.postgres" . | nindent 4 }}
+    {{- include "integrena-cell.netpol.egress.cidrs" (dict "cidrs" .Values.security.egressExternalCidrs "ports" (list 443 8443)) | nindent 4 }}
+    {{- include "integrena-cell.netpol.egress.temporal" . | nindent 4 }}
+    {{- include "integrena-cell.netpol.egress.otel" . | nindent 4 }}
+---
+# 9. DB Migrator bulkhead: Egress ONLY to PostgreSQL 5432
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-bulkhead-migrator
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    integrena.io/bulkhead: migrator
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: integrena-db-migrator
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes:
+    - Egress
+  egress:
+    {{- include "integrena-cell.netpol.egress.postgres" . | nindent 4 }}
+{{- if .Values.optionalComponents.sftpgo.enabled }}
+---
+# 10. SFTPGo bulkhead: Ingress ONLY from allowlisted SFTP CIDRs; Egress ONLY to Object Store
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-bulkhead-sftpgo
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    integrena.io/bulkhead: sftpgo
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: integrena-sftpgo
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        {{- range .Values.security.sftpIngressCidrs }}
+        - ipBlock:
+            cidr: {{ . | quote }}
+        {{- end }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.optionalComponents.sftpgo.servicePort }}
+  egress:
+    {{- include "integrena-cell.netpol.egress.objectStore" . | nindent 4 }}
+{{- end }}
+{{- if .Values.optionalComponents.polarisIcebergCatalog.enabled }}
+---
+# 11. Polaris Iceberg Catalog bulkhead: Ingress ONLY from batch worker and api pods; Egress ONLY to PG + Object Store
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-bulkhead-polaris
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    integrena.io/bulkhead: polaris
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: integrena-polaris
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: integrena-batch-worker
+              app.kubernetes.io/instance: {{ .Release.Name }}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: integrena-api
+              app.kubernetes.io/instance: {{ .Release.Name }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.optionalComponents.polarisIcebergCatalog.servicePort }}
+  egress:
+    {{- include "integrena-cell.netpol.egress.postgres" . | nindent 4 }}
+    {{- include "integrena-cell.netpol.egress.objectStore" . | nindent 4 }}
+{{- end }}
+{{- if .Values.workers.egress }}
+---
+# 12. Dedicated Per-Connection Egress Bulkhead: Egress ONLY to allowlisted external CIDRs (443/8443), PG, Temporal, OTel
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-bulkhead-egress
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    integrena.io/bulkhead: egress
+spec:
+  podSelector:
+    matchLabels:
+      integrena.io/bulkhead: egress
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes:
+    - Egress
+  egress:
+    {{- include "integrena-cell.netpol.egress.postgres" . | nindent 4 }}
+    {{- include "integrena-cell.netpol.egress.cidrs" (dict "cidrs" .Values.security.egressExternalCidrs "ports" (list 443 8443)) | nindent 4 }}
+    {{- include "integrena-cell.netpol.egress.temporal" . | nindent 4 }}
+    {{- include "integrena-cell.netpol.egress.otel" . | nindent 4 }}
+{{- end }}
 {{- end }}
