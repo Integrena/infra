@@ -34,10 +34,13 @@ jobs:
           mkdir -p dist
           helm package charts/integrena-cell --destination dist
 
+      # Single credential store shared by both `helm push` and `cosign sign/verify` (auto-logout in post-job).
       - name: Log in to GHCR OCI registry
-        env:
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: echo "${GHCR_TOKEN}" | helm registry login ghcr.io -u "${{ github.actor }}" --password-stdin
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Push OCI Helm chart and capture digest
         id: push
@@ -51,7 +54,8 @@ jobs:
             exit 1
           fi
           CHART_TGZ="${charts[0]}"
-          OUT="$(helm push "${CHART_TGZ}" "oci://ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts" 2>&1)"
+          REGISTRY_CONFIG="${DOCKER_CONFIG:-${HOME}/.docker}/config.json"
+          OUT="$(helm push --registry-config "${REGISTRY_CONFIG}" "${CHART_TGZ}" "oci://ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts" 2>&1)"
           echo "${OUT}"
           DIGEST="$(printf '%s\n' "${OUT}" | awk '/Digest:/ {print $2}')"
           [[ -n "${DIGEST}" ]] || { echo "ERROR: failed to parse OCI digest from helm push output" >&2; exit 1; }
@@ -59,8 +63,15 @@ jobs:
           echo "digest=${DIGEST}" >> "${GITHUB_OUTPUT}"
           echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
 
-      - name: Sign OCI Helm chart digest with Cosign OIDC
+      - name: Sign and verify OCI Helm chart digest with Cosign OIDC
+        shell: bash
         env:
           CHART_DIGEST: ${{ steps.push.outputs.digest }}
         run: |
-          cosign sign --yes "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts/integrena-cell@${CHART_DIGEST}"
+          set -euo pipefail
+          CHART_REF="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts/integrena-cell@${CHART_DIGEST}"
+          cosign sign --yes "${CHART_REF}"
+          cosign verify \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            --certificate-identity-regexp "^https://github\.com/${GITHUB_REPOSITORY}/\.github/workflows/release-chart\.yml@refs/(tags/chart-v.+|heads/.+)$" \
+            "${CHART_REF}"
