@@ -1,0 +1,123 @@
+{{- if .Values.workers.critical.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-critical-worker
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    app.kubernetes.io/name: integrena-critical-worker
+    integrena.io/bulkhead: critical
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  {{- if not .Values.workers.critical.autoscalingEnabled }}
+  replicas: {{ .Values.workers.critical.replicaCount }}
+  {{- end }}
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: integrena-critical-worker
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        {{- include "integrena-cell.labels" . | nindent 8 }}
+        app.kubernetes.io/name: integrena-critical-worker
+        integrena.io/bulkhead: critical
+    spec:
+      serviceAccountName: {{ .Release.Name }}-critical
+      automountServiceAccountToken: false
+      {{- include "integrena-cell.imagePullSecrets" . | nindent 6 }}
+      securityContext:
+        {{- include "integrena-cell.podSecurityContext" . | nindent 8 }}
+      {{- include "integrena-cell.topologySpread" (dict "name" "integrena-critical-worker" "instance" .Release.Name) | nindent 6 }}
+      terminationGracePeriodSeconds: 45
+      containers:
+        - name: critical-worker
+          image: {{ include "integrena-cell.image" (dict "registry" .Values.global.imageRegistry "airgapMirror" .Values.global.airgapMirrorRegistry "image" .Values.workers.image) | quote }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          args:
+            {{- toYaml .Values.workers.critical.args | nindent 12 }}
+          env:
+            {{- include "integrena-cell.commonEnv" . | nindent 12 }}
+            - name: INTEGRENA_WORKER_TIER
+              value: "critical"
+            - name: OTEL_SERVICE_NAME
+              value: "{{ .Values.global.utilityId }}-critical-worker"
+            {{- with .Values.workers.critical.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          resources:
+            {{- toYaml .Values.workers.critical.resources | nindent 12 }}
+          livenessProbe:
+            exec:
+              command:
+                {{- toYaml .Values.workers.probeCommand | nindent 16 }}
+            initialDelaySeconds: 15
+            periodSeconds: 30
+            timeoutSeconds: 5
+          readinessProbe:
+            exec:
+              command:
+                {{- toYaml .Values.workers.probeCommand | nindent 16 }}
+            initialDelaySeconds: 10
+            periodSeconds: 20
+            timeoutSeconds: 5
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: cell-secrets
+              mountPath: /var/run/integrena/secrets
+              readOnly: true
+          securityContext:
+            {{- include "integrena-cell.containerSecurityContext" . | nindent 12 }}
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: cell-secrets
+          secret:
+            secretName: {{ .Values.externalSecrets.cellSecretsName | quote }}
+            optional: {{ not .Values.externalSecrets.enabled }}
+{{- if gt (int .Values.workers.critical.minAvailable) 0 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ .Release.Name }}-critical-worker
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    app.kubernetes.io/name: integrena-critical-worker
+    integrena.io/bulkhead: critical
+spec:
+  minAvailable: {{ .Values.workers.critical.minAvailable }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: integrena-critical-worker
+      app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end }}
+{{- if .Values.workers.critical.autoscalingEnabled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ .Release.Name }}-critical-worker
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    integrena.io/bulkhead: critical
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ .Release.Name }}-critical-worker
+  minReplicas: {{ .Values.workers.critical.minReplicas }}
+  maxReplicas: {{ .Values.workers.critical.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ .Values.workers.critical.targetCpuUtilizationPercentage }}
+{{- end }}
+{{- end }}

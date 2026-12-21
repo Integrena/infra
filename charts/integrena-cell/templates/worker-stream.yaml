@@ -1,0 +1,169 @@
+{{- if .Values.workers.stream.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-stream-worker
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    app.kubernetes.io/name: integrena-stream-worker
+    integrena.io/bulkhead: stream
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  {{- if not (or .Values.workers.stream.autoscalingEnabled .Values.workers.stream.keda.enabled) }}
+  replicas: {{ .Values.workers.stream.replicaCount }}
+  {{- end }}
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: integrena-stream-worker
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        {{- include "integrena-cell.labels" . | nindent 8 }}
+        app.kubernetes.io/name: integrena-stream-worker
+        integrena.io/bulkhead: stream
+    spec:
+      serviceAccountName: {{ .Release.Name }}-stream
+      automountServiceAccountToken: false
+      {{- include "integrena-cell.imagePullSecrets" . | nindent 6 }}
+      securityContext:
+        {{- include "integrena-cell.podSecurityContext" . | nindent 8 }}
+      {{- include "integrena-cell.topologySpread" (dict "name" "integrena-stream-worker" "instance" .Release.Name) | nindent 6 }}
+      terminationGracePeriodSeconds: 45
+      containers:
+        - name: stream-worker
+          image: {{ include "integrena-cell.image" (dict "registry" .Values.global.imageRegistry "airgapMirror" .Values.global.airgapMirrorRegistry "image" .Values.workers.image) | quote }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          args:
+            - "worker"
+            - "stream"
+            {{- if .Values.workers.stream.trigger }}
+            - "--trigger"
+            - {{ .Values.workers.stream.trigger | quote }}
+            {{- end }}
+            {{- if .Values.workers.stream.topic }}
+            - "--topic"
+            - {{ .Values.workers.stream.topic | quote }}
+            {{- end }}
+            {{- if .Values.workers.stream.consumerGroup }}
+            - "--consumer-group"
+            - {{ .Values.workers.stream.consumerGroup | quote }}
+            {{- end }}
+            {{- if .Values.workers.stream.connection }}
+            - "--connection"
+            - {{ .Values.workers.stream.connection | quote }}
+            {{- end }}
+          env:
+            {{- include "integrena-cell.commonEnv" . | nindent 12 }}
+            - name: OTEL_SERVICE_NAME
+              value: "{{ .Values.global.utilityId }}-stream-worker"
+            {{- with .Values.workers.stream.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          resources:
+            {{- toYaml .Values.workers.stream.resources | nindent 12 }}
+          livenessProbe:
+            exec:
+              command:
+                {{- toYaml .Values.workers.probeCommand | nindent 16 }}
+            initialDelaySeconds: 15
+            periodSeconds: 30
+            timeoutSeconds: 5
+          readinessProbe:
+            exec:
+              command:
+                {{- toYaml .Values.workers.probeCommand | nindent 16 }}
+            initialDelaySeconds: 10
+            periodSeconds: 20
+            timeoutSeconds: 5
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: cell-secrets
+              mountPath: /var/run/integrena/secrets
+              readOnly: true
+          securityContext:
+            {{- include "integrena-cell.containerSecurityContext" . | nindent 12 }}
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: cell-secrets
+          secret:
+            secretName: {{ .Values.externalSecrets.cellSecretsName | quote }}
+            optional: {{ not .Values.externalSecrets.enabled }}
+{{- if gt (int .Values.workers.stream.minAvailable) 0 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ .Release.Name }}-stream-worker
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    app.kubernetes.io/name: integrena-stream-worker
+    integrena.io/bulkhead: stream
+spec:
+  minAvailable: {{ .Values.workers.stream.minAvailable }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: integrena-stream-worker
+      app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end }}
+{{- if .Values.workers.stream.keda.enabled }}
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ .Release.Name }}-stream-kafka
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    integrena.io/bulkhead: stream
+spec:
+  scaleTargetRef:
+    name: {{ .Release.Name }}-stream-worker
+  pollingInterval: {{ .Values.workers.stream.keda.pollingInterval }}
+  cooldownPeriod: {{ .Values.workers.stream.keda.cooldownPeriod }}
+  minReplicaCount: {{ .Values.workers.stream.minReplicas }}
+  maxReplicaCount: {{ .Values.workers.stream.maxReplicas }}
+  triggers:
+    - type: kafka
+      metadata:
+        bootstrapServers: {{ .Values.endpoints.kafkaBootstrapServers | quote }}
+        consumerGroup: {{ .Values.workers.stream.keda.consumerGroup | quote }}
+        topic: {{ .Values.workers.stream.keda.topic | quote }}
+        lagThreshold: {{ .Values.workers.stream.keda.lagThreshold | quote }}
+        {{- if .Values.workers.stream.keda.tls }}
+        tls: {{ .Values.workers.stream.keda.tls | quote }}
+        {{- end }}
+      {{- if and .Values.workers.stream.keda.authenticationRef .Values.workers.stream.keda.authenticationRef.name }}
+      authenticationRef:
+        name: {{ .Values.workers.stream.keda.authenticationRef.name | quote }}
+        kind: {{ .Values.workers.stream.keda.authenticationRef.kind | default "TriggerAuthentication" | quote }}
+      {{- end }}
+{{- else if .Values.workers.stream.autoscalingEnabled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ .Release.Name }}-stream-worker
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    integrena.io/bulkhead: stream
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ .Release.Name }}-stream-worker
+  minReplicas: {{ .Values.workers.stream.minReplicas }}
+  maxReplicas: {{ .Values.workers.stream.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ .Values.workers.stream.targetCpuUtilizationPercentage }}
+{{- end }}
+{{- end }}

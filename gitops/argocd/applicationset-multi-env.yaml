@@ -12,17 +12,17 @@ spec:
         elements:
           - env: dev
             namespace: integrena-dev
-            chartVersion: "0.2.0"
+            chartVersion: "0.3.0"
             gitRevision: development
             autoSync: "true"
           - env: qa
             namespace: integrena-qa
-            chartVersion: "0.2.0"
+            chartVersion: "0.3.0"
             gitRevision: development
             autoSync: "false"
           - env: prod
             namespace: integrena-prod
-            chartVersion: "0.2.0"
+            chartVersion: "0.3.0"
             gitRevision: main
             autoSync: "false"
   template:
@@ -50,7 +50,12 @@ spec:
       ignoreDifferences:
         - group: apps
           kind: Deployment
-          name: "integrena-cell-{{.env}}-storm-outage-worker"
+          name: "integrena-cell-{{.env}}-stream-worker"
+          jsonPointers:
+            - /spec/replicas
+        - group: apps
+          kind: Deployment
+          name: "integrena-cell-{{.env}}-critical-worker"
           jsonPointers:
             - /spec/replicas
       syncPolicy:

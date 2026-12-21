@@ -96,6 +96,7 @@
     },
     "security": {
       "type": "object",
+      "additionalProperties": false,
       "required": [
         "enableNetworkPolicies",
         "runAsNonRoot",
@@ -123,13 +124,14 @@
         "kafkaEgressCidrs": { "$ref": "#/definitions/cidrList" },
         "objectStoreEgressCidrs": { "$ref": "#/definitions/cidrList" },
         "oidcEgressCidrs": { "$ref": "#/definitions/cidrList" },
-        "commandErpExternalCidrs": { "$ref": "#/definitions/cidrList" },
-        "omsExternalCidrs": { "$ref": "#/definitions/cidrList" },
+        "egressExternalCidrs": { "$ref": "#/definitions/cidrList" },
+        "criticalExternalCidrs": { "$ref": "#/definitions/cidrList" },
         "sftpIngressCidrs": { "$ref": "#/definitions/cidrList" }
       }
     },
     "endpoints": {
       "type": "object",
+      "additionalProperties": false,
       "required": [
         "temporalAddress",
         "temporalNamespace",
@@ -145,8 +147,6 @@
         "temporalAddress": { "type": "string", "minLength": 1 },
         "temporalNamespace": { "type": "string", "minLength": 1 },
         "kafkaBootstrapServers": { "type": "string", "minLength": 1 },
-        "kafkaOutageTopic": { "type": "string", "minLength": 1 },
-        "kafkaConsumerGroup": { "type": "string", "minLength": 1 },
         "objectStoreScheme": { "type": "string", "enum": ["s3", "azblob", "gcs"] },
         "objectStoreEndpoint": { "type": "string", "minLength": 1 },
         "objectStoreBucket": { "type": "string", "minLength": 1 },
@@ -162,12 +162,13 @@
     },
     "externalSecrets": {
       "type": "object",
+      "additionalProperties": false,
       "required": [
         "enabled",
         "databaseSecretName",
         "cellSecretsName",
         "objectStoreSecretName",
-        "hesMtlsSecretName",
+        "egressMtlsSecretName",
         "secretStoreRef"
       ],
       "properties": {
@@ -176,25 +177,41 @@
         "databaseSecretName": { "type": "string", "minLength": 1 },
         "cellSecretsName": { "type": "string", "minLength": 1 },
         "objectStoreSecretName": { "type": "string", "minLength": 1 },
-        "hesMtlsSecretName": { "type": "string", "minLength": 1 },
+        "egressMtlsSecretName": { "type": "string", "minLength": 1 },
         "secretStoreRef": {
           "type": "object",
+          "additionalProperties": false,
           "required": ["kind", "name"],
           "properties": {
             "kind": { "type": "string", "enum": ["SecretStore", "ClusterSecretStore"] },
             "name": { "type": "string", "minLength": 1 }
+          }
+        },
+        "remoteKeys": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "databaseUrl": { "type": "string", "minLength": 1 },
+            "oidcClientSecret": { "type": "string", "minLength": 1 },
+            "objectStoreAccessKey": { "type": "string", "minLength": 1 },
+            "objectStoreSecretKey": { "type": "string", "minLength": 1 },
+            "egressMtlsCert": { "type": "string", "minLength": 1 },
+            "egressMtlsKey": { "type": "string", "minLength": 1 },
+            "egressCaBundle": { "type": "string", "minLength": 1 }
           }
         }
       }
     },
     "serviceAccounts": {
       "type": "object",
+      "additionalProperties": false,
       "properties": {
         "api": { "$ref": "#/definitions/serviceAccountConfig" },
         "web": { "$ref": "#/definitions/serviceAccountConfig" },
-        "stormOutage": { "$ref": "#/definitions/serviceAccountConfig" },
-        "amiBulk": { "$ref": "#/definitions/serviceAccountConfig" },
-        "commandErp": { "$ref": "#/definitions/serviceAccountConfig" },
+        "stream": { "$ref": "#/definitions/serviceAccountConfig" },
+        "critical": { "$ref": "#/definitions/serviceAccountConfig" },
+        "default": { "$ref": "#/definitions/serviceAccountConfig" },
+        "batch": { "$ref": "#/definitions/serviceAccountConfig" },
         "migrator": { "$ref": "#/definitions/serviceAccountConfig" },
         "sftpgo": { "$ref": "#/definitions/serviceAccountConfig" },
         "polaris": { "$ref": "#/definitions/serviceAccountConfig" }
@@ -280,7 +297,8 @@
     },
     "workers": {
       "type": "object",
-      "required": ["image", "probeCommand", "stormOutage", "amiBulk", "commandErp"],
+      "additionalProperties": false,
+      "required": ["image", "probeCommand", "stream", "critical", "default", "batch"],
       "properties": {
         "image": { "$ref": "#/definitions/imageSpec" },
         "probeCommand": {
@@ -288,8 +306,9 @@
           "minItems": 1,
           "items": { "type": "string", "minLength": 1 }
         },
-        "stormOutage": {
+        "stream": {
           "type": "object",
+          "additionalProperties": false,
           "required": ["enabled", "replicaCount", "minReplicas", "maxReplicas", "resources"],
           "properties": {
             "enabled": { "type": "boolean" },
@@ -297,45 +316,131 @@
             "replicaCount": { "type": "integer", "minimum": 1 },
             "minReplicas": { "type": "integer", "minimum": 1 },
             "maxReplicas": { "type": "integer", "minimum": 1 },
+            "minAvailable": { "type": "integer", "minimum": 0 },
+            "targetCpuUtilizationPercentage": { "type": "integer", "minimum": 1, "maximum": 100 },
+            "trigger": { "type": "string" },
+            "topic": { "type": "string" },
+            "consumerGroup": { "type": "string" },
+            "connection": { "type": "string" },
+            "extraEnv": { "type": "array" },
+            "keda": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["enabled"],
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "topic": { "type": "string" },
+                "consumerGroup": { "type": "string" },
+                "lagThreshold": { "type": "string", "minLength": 1 },
+                "pollingInterval": { "type": "integer", "minimum": 1 },
+                "cooldownPeriod": { "type": "integer", "minimum": 1 },
+                "tls": { "type": "string", "enum": ["enable", "disable"] },
+                "authenticationRef": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": { "type": "string" },
+                    "kind": { "type": "string", "enum": ["TriggerAuthentication", "ClusterTriggerAuthentication"] }
+                  }
+                }
+              },
+              "if": {
+                "properties": { "enabled": { "const": true } },
+                "required": ["enabled"]
+              },
+              "then": {
+                "required": ["topic", "consumerGroup", "lagThreshold"],
+                "properties": {
+                  "topic": { "type": "string", "minLength": 1 },
+                  "consumerGroup": { "type": "string", "minLength": 1 },
+                  "lagThreshold": { "type": "string", "minLength": 1 }
+                }
+              }
+            },
+            "resources": { "$ref": "#/definitions/resourceSpec" }
+          },
+          "if": {
+            "anyOf": [
+              { "required": ["topic"], "properties": { "topic": { "type": "string", "minLength": 1 } } },
+              { "required": ["consumerGroup"], "properties": { "consumerGroup": { "type": "string", "minLength": 1 } } },
+              { "required": ["connection"], "properties": { "connection": { "type": "string", "minLength": 1 } } }
+            ]
+          },
+          "then": {
+            "required": ["trigger"],
+            "properties": { "trigger": { "type": "string", "minLength": 1 } }
+          }
+        },
+        "critical": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled", "replicaCount", "minReplicas", "maxReplicas", "args", "resources"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "autoscalingEnabled": { "type": "boolean" },
+            "replicaCount": { "type": "integer", "minimum": 1 },
+            "minReplicas": { "type": "integer", "minimum": 1 },
+            "maxReplicas": { "type": "integer", "minimum": 1 },
+            "minAvailable": { "type": "integer", "minimum": 0 },
+            "targetCpuUtilizationPercentage": { "type": "integer", "minimum": 1, "maximum": 100 },
+            "args": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "type": "string", "minLength": 1 }
+            },
+            "extraEnv": { "type": "array" },
             "resources": { "$ref": "#/definitions/resourceSpec" }
           }
         },
-        "amiBulk": {
+        "default": {
           "type": "object",
-          "required": ["enabled", "replicaCount", "resources"],
+          "additionalProperties": false,
+          "required": ["enabled", "replicaCount", "args", "resources"],
           "properties": {
             "enabled": { "type": "boolean" },
             "replicaCount": { "type": "integer", "minimum": 1 },
+            "minAvailable": { "type": "integer", "minimum": 0 },
+            "args": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "type": "string", "minLength": 1 }
+            },
+            "extraEnv": { "type": "array" },
             "resources": { "$ref": "#/definitions/resourceSpec" }
           }
         },
-        "commandErp": {
+        "batch": {
           "type": "object",
-          "required": ["enabled", "replicaCount", "resources"],
+          "additionalProperties": false,
+          "required": ["enabled", "replicaCount", "args", "resources"],
           "properties": {
             "enabled": { "type": "boolean" },
             "replicaCount": { "type": "integer", "minimum": 1 },
+            "minAvailable": { "type": "integer", "minimum": 0 },
+            "args": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "type": "string", "minLength": 1 }
+            },
+            "extraEnv": { "type": "array" },
             "resources": { "$ref": "#/definitions/resourceSpec" }
           }
         },
-        "hesVendors": {
+        "egress": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["vendor", "replicaCount", "args", "resources"],
+            "additionalProperties": false,
+            "required": ["slug", "replicaCount", "resources"],
             "properties": {
-              "vendor": {
+              "slug": {
                 "type": "string",
                 "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
               },
               "replicaCount": { "type": "integer", "minimum": 1 },
-              "minAvailable": { "type": "integer", "minimum": 1 },
+              "minAvailable": { "type": "integer", "minimum": 0 },
               "maxRequestsPerSecond": { "type": "number", "exclusiveMinimum": 0 },
-              "args": {
-                "type": "array",
-                "minItems": 1,
-                "items": { "type": "string", "minLength": 1 }
-              },
+              "extraEnv": { "type": "array" },
               "resources": { "$ref": "#/definitions/resourceSpec" },
               "serviceAccountAnnotations": {
                 "type": "object",

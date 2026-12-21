@@ -49,7 +49,7 @@ flowchart LR
    - Every provider exports the exact same standardized outputs (`cell_endpoints`, `secret_store_config`, `argocd_bootstrap_info`).
 2. **Layer 2 — Stateless Utility Cell GitOps (`charts/integrena-cell/` + `gitops/argocd/`, Helm v3 OCI + Argo CD):**
    - Per-Customer In-Cluster **pull-only** Argo CD (zero inbound K8s API ports, 1-customer blast radius, full Argo CD Web UI for Sync, Diff, Promote, and one-click Rollback).
-   - Universal `integrena-cell` Helm chart deploys identical Restricted PSS pods (`api`, `web`, `storm-outage-worker` with HPA/KEDA, `ami-bulk-worker`, `command-erp-worker`, `db-migrator` PreSync hook, ESO `ExternalSecret`s, Zero-Trust default-deny `NetworkPolicy` bulkheads, optional `sftpgo`, `polaris`, and Prometheus `ServiceMonitor`/`PrometheusRule`).
+   - Universal `integrena-cell` Helm chart deploys identical Restricted PSS pods (`api`, `web`, `stream-worker` with HPA/KEDA, `critical-worker` with HPA, `default-worker`, `batch-worker`, optional dynamic `egress-<slug>-worker` pools, `db-migrator` PreSync hook, ESO `ExternalSecret`s, Zero-Trust default-deny `NetworkPolicy` bulkheads, optional `sftpgo`, `polaris`, and Prometheus `ServiceMonitor`/`PrometheusRule`).
 
 ## Multi-Cloud & On-Premises Mapping Matrix
 
@@ -67,4 +67,4 @@ flowchart LR
 * `gitops/argocd/` — Hardened Per-Customer In-Cluster Argo CD values, `AppProject`, `Application`, and multi-env `ApplicationSet` templates.
 * `providers/{aws,azure,gcp,onprem}/` — Standardized OpenTofu (`>= 1.8.0`) provider modules + On-Prem CR reference manifests (`providers/onprem/manifests/`).
 * `airgap-bundle/` — Offline Cosign-signed OCI image + Helm chart + CycloneDX SBOM + `images.manifest` packager, verifier, and private-registry importer.
-* `tests/` — Static & schema contract tests (`pytest tests/test_infra_contracts.py`).
+* `tests/` — Static & schema contract tests (`pytest tests/`).

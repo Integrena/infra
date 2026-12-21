@@ -61,4 +61,39 @@ spec:
           annotations:
             summary: "Integrena Operations API below minAvailable replicas"
             description: "Available API pods dropped below {{ .Values.api.minAvailable }} (check /readyz for Local PDP or PostgreSQL connectivity)."
+        {{- $workerAlerts := list
+          (dict "name" "stream" "label" "Stream" "cfg" .Values.workers.stream)
+          (dict "name" "critical" "label" "Critical" "cfg" .Values.workers.critical)
+          (dict "name" "default" "label" "Default" "cfg" .Values.workers.default)
+          (dict "name" "batch" "label" "Batch" "cfg" .Values.workers.batch)
+        -}}
+        {{- range $workerAlerts }}
+        {{- if and .cfg.enabled (gt (int .cfg.minAvailable) 0) }}
+        - alert: Integrena{{ .label }}WorkerDegraded
+          expr: kube_deployment_status_replicas_available{deployment="{{ $.Release.Name }}-{{ .name }}-worker"} < {{ .cfg.minAvailable }}
+          for: 2m
+          labels:
+            severity: critical
+            bulkhead: {{ .name | quote }}
+            utility_id: {{ $.Values.global.utilityId | quote }}
+          annotations:
+            summary: "Integrena {{ .name }} worker pool below minAvailable replicas"
+            description: "Available {{ .name }} worker pods dropped below {{ .cfg.minAvailable }} for {{ $.Values.global.utilityId }}."
+        {{- end }}
+        {{- end }}
+        {{- range .Values.workers.egress }}
+        {{- if gt (int .minAvailable) 0 }}
+        - alert: IntegrenaEgressWorkerDegraded
+          expr: kube_deployment_status_replicas_available{deployment="{{ $.Release.Name }}-egress-{{ .slug }}-worker"} < {{ .minAvailable }}
+          for: 2m
+          labels:
+            severity: critical
+            bulkhead: "egress"
+            egress_slug: {{ .slug | quote }}
+            utility_id: {{ $.Values.global.utilityId | quote }}
+          annotations:
+            summary: "Integrena egress worker '{{ .slug }}' below minAvailable replicas"
+            description: "Available egress worker pods for '{{ .slug }}' dropped below {{ .minAvailable }} for {{ $.Values.global.utilityId }}."
+        {{- end }}
+        {{- end }}
 {{- end }}

@@ -8,7 +8,7 @@ Every utility cluster runs its **own isolated, pull-only Argo CD instance** insi
    - `Wave -2`: External Secrets Operator (`ExternalSecret` sync from AWS Secrets Manager / Azure Key Vault / GCP Secret Manager / OpenBao)
    - `Wave -1` (`PreSync` Hook): Alembic DB Migration Job (`integrena-db-migrator`)
    - `Wave 0`: Optional platform add-ons (`SFTPGo`, `Polaris Iceberg Catalog`)
-   - `Wave 1`: `api`, `storm-outage-worker`, `ami-bulk-worker`, `command-erp-worker`
+   - `Wave 1`: `api`, `stream-worker`, `critical-worker`, `default-worker`, `batch-worker` (and optional `egress-<slug>-worker` pools)
    - `Wave 2`: `web` (Operations Cockpit UI)
    - `Wave 3`: `Ingress` (Internal TLS routing `/api` → `api:8000`, `/` → `web:8080`)
 3. **Promotion & Rollback:**

@@ -27,7 +27,7 @@ output "workload_identity_service_accounts" {
   description = "Least-privilege GCP Workload Identity Service Accounts mapped to Kubernetes ServiceAccounts."
   value = {
     eso          = google_service_account.eso.email
-    ami_bulk     = google_service_account.ami_bulk.email
+    batch_worker = google_service_account.batch_worker.email
     api_readonly = google_service_account.api_readonly.email
   }
 }

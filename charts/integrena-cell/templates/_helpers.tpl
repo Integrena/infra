@@ -68,7 +68,7 @@ seccompProfile:
 Shared CellSettings environment variables matching integrena CellSettings.from_env() 1:1.
 */}}
 {{- define "integrena-cell.commonEnv" -}}
-- name: INTEGRENA_UTILITY_ID
+- name: INTEGRENA_INSTANCE_ID
   value: {{ .Values.global.utilityId | quote }}
 - name: INTEGRENA_ENV
   value: {{ .Values.global.env | quote }}
@@ -119,6 +119,20 @@ Shared CellSettings environment variables matching integrena CellSettings.from_e
     secretKeyRef:
       name: {{ .Values.externalSecrets.databaseSecretName | quote }}
       key: database_url
+{{- end -}}
+
+{{/*
+Spread worker replicas across nodes so a single node failure cannot take down a bulkhead.
+*/}}
+{{- define "integrena-cell.topologySpread" -}}
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: kubernetes.io/hostname
+    whenUnsatisfiable: ScheduleAnyway
+    labelSelector:
+      matchLabels:
+        app.kubernetes.io/name: {{ .name }}
+        app.kubernetes.io/instance: {{ .instance }}
 {{- end -}}
 
 {{/*

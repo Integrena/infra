@@ -1,0 +1,66 @@
+suite: Prometheus Worker & API Availability Alerts
+templates:
+  - observability.yaml
+tests:
+  - it: renders degraded alerts for all four core worker bulkheads
+    template: observability.yaml
+    set:
+      observability.prometheusRules.enabled: true
+    asserts:
+      - contains:
+          path: spec.groups[0].rules
+          content:
+            alert: IntegrenaStreamWorkerDegraded
+            expr: kube_deployment_status_replicas_available{deployment="RELEASE-NAME-stream-worker"} < 1
+            for: 2m
+            labels:
+              severity: critical
+              bulkhead: "stream"
+              utility_id: "reference-sandbox"
+            annotations:
+              summary: "Integrena stream worker pool below minAvailable replicas"
+              description: "Available stream worker pods dropped below 1 for reference-sandbox."
+      - contains:
+          path: spec.groups[0].rules
+          content:
+            alert: IntegrenaBatchWorkerDegraded
+            expr: kube_deployment_status_replicas_available{deployment="RELEASE-NAME-batch-worker"} < 1
+            for: 2m
+            labels:
+              severity: critical
+              bulkhead: "batch"
+              utility_id: "reference-sandbox"
+            annotations:
+              summary: "Integrena batch worker pool below minAvailable replicas"
+              description: "Available batch worker pods dropped below 1 for reference-sandbox."
+
+  - it: renders degraded alert for dynamic egress worker when minAvailable exceeds zero
+    template: observability.yaml
+    set:
+      observability.prometheusRules.enabled: true
+      workers.egress:
+        - slug: "itron"
+          replicaCount: 2
+          minAvailable: 1
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "500m"
+              memory: "1Gi"
+    asserts:
+      - contains:
+          path: spec.groups[0].rules
+          content:
+            alert: IntegrenaEgressWorkerDegraded
+            expr: kube_deployment_status_replicas_available{deployment="RELEASE-NAME-egress-itron-worker"} < 1
+            for: 2m
+            labels:
+              severity: critical
+              bulkhead: "egress"
+              egress_slug: "itron"
+              utility_id: "reference-sandbox"
+            annotations:
+              summary: "Integrena egress worker 'itron' below minAvailable replicas"
+              description: "Available egress worker pods for 'itron' dropped below 1 for reference-sandbox."
