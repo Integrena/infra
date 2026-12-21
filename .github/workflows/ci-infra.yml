@@ -73,7 +73,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        provider: [aws, azure, gcp, onprem]
+        provider: [aws, azure, gcp, oci, onprem]
     steps:
       - uses: actions/checkout@v4
         with:

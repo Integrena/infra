@@ -123,11 +123,14 @@ def test_network_policy_template_has_zero_peerless_egress_rules() -> None:
     assert "port: 9098" in netpol_tpl
 
 
-@pytest.mark.parametrize("provider", ["aws", "azure", "gcp", "onprem"])
+@pytest.mark.parametrize("provider", ["aws", "azure", "gcp", "oci", "onprem"])
 def test_opentofu_provider_modules_expose_standardized_contract(provider: str) -> None:
     provider_dir = PROVIDERS_DIR / provider
-    for filename in ("versions.tf", "variables.tf", "main.tf", "outputs.tf"):
+    for filename in ("versions.tf", "variables.tf", "outputs.tf"):
         assert (provider_dir / filename).is_file(), f"Missing {provider}/{filename}"
+    assert (provider_dir / "main.tf").is_file() or (provider_dir / "network.tf").is_file(), (
+        f"Missing resource .tf files in {provider}/"
+    )
 
     outputs_hcl = (provider_dir / "outputs.tf").read_text(encoding="utf-8")
     for required_output in ("cell_endpoints", "secret_store_config", "argocd_bootstrap_info"):
@@ -207,6 +210,65 @@ def test_gcp_provider_hardening_controls() -> None:
         "depends_on = [google_container_node_pool.workloads]",
     ):
         assert token in gcp_hcl, f"GCP provider missing hardening requirement: {token}"
+
+
+def test_oci_provider_hardening_controls() -> None:
+    oci_dir = PROVIDERS_DIR / "oci"
+    oci_hcl = "\n".join(
+        path.read_text(encoding="utf-8") for path in sorted(oci_dir.glob("*.tf"))
+    )
+    for token in (
+        "prohibit_public_ip_on_vnic = true",
+        "prohibit_internet_ingress  = true",
+        'resource "oci_core_service_gateway" "cell"',
+        'resource "oci_core_route_table" "private_data"',
+        'resource "oci_core_security_list" "private_deny_default"',
+        "security_list_ids          = [oci_core_security_list.private_deny_default.id]",
+        'resource "oci_logging_log" "vcn_flow"',
+        'service     = "flowlogs"',
+        'protection_mode     = "HSM"',
+        'resource "oci_identity_policy" "cell_service_kms"',
+        "Allow service objectstorage-${var.region} to use keys",
+        "Allow service oke to use keys",
+        "Allow service streaming to use keys",
+        "Allow service psql to read secret-bundles",
+        'access_type           = "NoPublicAccess"',
+        'versioning            = "Enabled"',
+        "object_events_enabled = true",
+        "is_bucket_key_enabled = true",
+        "time_rule_locked = var.worm_rule_lock_at_utc",
+        'cni_type = "OCI_VCN_IP_NATIVE"',
+        "node_pool_pod_network_option_details {",
+        "pod_subnet_ids = [oci_core_subnet.private_pods.id]",
+        "is_kubernetes_dashboard_enabled = false",
+        "is_public_ip_enabled = false",
+        "is_pv_encryption_in_transit_enabled = true",
+        'password_type  = "VAULT_SECRET"',
+        "is_regionally_durable = true",
+        "auto_create_topics_enable = false",
+        "depends_on = [oci_containerengine_node_pool.workloads]",
+    ):
+        assert token in oci_hcl, f"OCI provider missing hardening requirement: {token}"
+
+
+def test_canonical_kafka_topics_declared_across_providers() -> None:
+    expected_topics = (
+        "energy.outages.realtime",
+        "energy.outages.realtime.dlq",
+        "energy.commands.inbound",
+        "energy.commands.inbound.dlq",
+    )
+    azure_hcl = (PROVIDERS_DIR / "azure" / "main.tf").read_text(encoding="utf-8")
+    oci_hcl = "\n".join(
+        path.read_text(encoding="utf-8") for path in sorted((PROVIDERS_DIR / "oci").glob("*.tf"))
+    )
+    strimzi_yaml = (PROVIDERS_DIR / "onprem" / "manifests" / "kafka-cluster.yaml").read_text(
+        encoding="utf-8"
+    )
+    for topic in expected_topics:
+        assert topic in azure_hcl, f"Azure provider missing topic: {topic}"
+        assert topic in oci_hcl, f"OCI provider missing topic: {topic}"
+        assert topic in strimzi_yaml, f"On-prem Strimzi manifest missing topic: {topic}"
 
 
 def test_onprem_reference_cr_manifests_match_outputs() -> None:
