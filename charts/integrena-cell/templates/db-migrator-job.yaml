@@ -45,7 +45,7 @@ spec:
           command:
             {{- toYaml .Values.migrations.command | nindent 12 }}
           env:
-            - name: INTEGRENA_UTILITY_ID
+            - name: INTEGRENA_INSTANCE_ID
               value: {{ .Values.global.utilityId | quote }}
             - name: INTEGRENA_ENV
               value: {{ .Values.global.env | quote }}

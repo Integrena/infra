@@ -1,63 +1,54 @@
-{{- if .Values.workers.amiBulk.enabled }}
+{{- if .Values.workers.default.enabled }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ .Release.Name }}-ami-bulk-worker
+  name: {{ .Release.Name }}-default-worker
   labels:
     {{- include "integrena-cell.labels" . | nindent 4 }}
-    app.kubernetes.io/name: integrena-ami-bulk-worker
-    integrena.io/bulkhead: ami-bulk
+    app.kubernetes.io/name: integrena-default-worker
+    integrena.io/bulkhead: default
   annotations:
     argocd.argoproj.io/sync-wave: "1"
 spec:
-  replicas: {{ .Values.workers.amiBulk.replicaCount }}
+  replicas: {{ .Values.workers.default.replicaCount }}
   revisionHistoryLimit: 5
   selector:
     matchLabels:
-      app.kubernetes.io/name: integrena-ami-bulk-worker
+      app.kubernetes.io/name: integrena-default-worker
       app.kubernetes.io/instance: {{ .Release.Name }}
   template:
     metadata:
       labels:
         {{- include "integrena-cell.labels" . | nindent 8 }}
-        app.kubernetes.io/name: integrena-ami-bulk-worker
-        integrena.io/bulkhead: ami-bulk
+        app.kubernetes.io/name: integrena-default-worker
+        integrena.io/bulkhead: default
     spec:
-      serviceAccountName: {{ .Release.Name }}-ami-bulk
+      serviceAccountName: {{ .Release.Name }}-default
       automountServiceAccountToken: false
       {{- include "integrena-cell.imagePullSecrets" . | nindent 6 }}
       securityContext:
         {{- include "integrena-cell.podSecurityContext" . | nindent 8 }}
-      terminationGracePeriodSeconds: 120
+      {{- include "integrena-cell.topologySpread" (dict "name" "integrena-default-worker" "instance" .Release.Name) | nindent 6 }}
+      terminationGracePeriodSeconds: 60
       containers:
-        - name: ami-bulk-worker
+        - name: default-worker
           image: {{ include "integrena-cell.image" (dict "registry" .Values.global.imageRegistry "airgapMirror" .Values.global.airgapMirrorRegistry "image" .Values.workers.image) | quote }}
           imagePullPolicy: {{ .Values.global.imagePullPolicy }}
           args:
-            {{- toYaml .Values.workers.amiBulk.args | nindent 12 }}
+            {{- toYaml .Values.workers.default.args | nindent 12 }}
           env:
             {{- include "integrena-cell.commonEnv" . | nindent 12 }}
-            - name: INTEGRENA_WORKER_ROLE
-              value: "ami-bulk"
+            - name: INTEGRENA_WORKER_TIER
+              value: "default"
+            - name: INTEGRENA_MTLS_DIR
+              value: "/var/run/integrena/mtls"
             - name: OTEL_SERVICE_NAME
-              value: "{{ .Values.global.utilityId }}-ami-bulk-worker"
-            - name: INTEGRENA_OBJECT_STORE_ACCESS_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.externalSecrets.objectStoreSecretName | quote }}
-                  key: access_key
-                  optional: true
-            - name: INTEGRENA_OBJECT_STORE_SECRET_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.externalSecrets.objectStoreSecretName | quote }}
-                  key: secret_key
-                  optional: true
-            {{- with .Values.workers.amiBulk.extraEnv }}
+              value: "{{ .Values.global.utilityId }}-default-worker"
+            {{- with .Values.workers.default.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
           resources:
-            {{- toYaml .Values.workers.amiBulk.resources | nindent 12 }}
+            {{- toYaml .Values.workers.default.resources | nindent 12 }}
           livenessProbe:
             exec:
               command:
@@ -78,31 +69,38 @@ spec:
             - name: cell-secrets
               mountPath: /var/run/integrena/secrets
               readOnly: true
+            - name: egress-mtls-certs
+              mountPath: /var/run/integrena/mtls
+              readOnly: true
           securityContext:
             {{- include "integrena-cell.containerSecurityContext" . | nindent 12 }}
       volumes:
         - name: tmp
           emptyDir:
-            sizeLimit: 1Gi
+            sizeLimit: 64Mi
         - name: cell-secrets
           secret:
             secretName: {{ .Values.externalSecrets.cellSecretsName | quote }}
             optional: {{ not .Values.externalSecrets.enabled }}
-{{- if gt (int .Values.workers.amiBulk.minAvailable) 0 }}
+        - name: egress-mtls-certs
+          secret:
+            secretName: {{ .Values.externalSecrets.egressMtlsSecretName | quote }}
+            optional: {{ not .Values.externalSecrets.enabled }}
+{{- if gt (int .Values.workers.default.minAvailable) 0 }}
 ---
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
-  name: {{ .Release.Name }}-ami-bulk-worker
+  name: {{ .Release.Name }}-default-worker
   labels:
     {{- include "integrena-cell.labels" . | nindent 4 }}
-    app.kubernetes.io/name: integrena-ami-bulk-worker
-    integrena.io/bulkhead: ami-bulk
+    app.kubernetes.io/name: integrena-default-worker
+    integrena.io/bulkhead: default
 spec:
-  minAvailable: {{ .Values.workers.amiBulk.minAvailable }}
+  minAvailable: {{ .Values.workers.default.minAvailable }}
   selector:
     matchLabels:
-      app.kubernetes.io/name: integrena-ami-bulk-worker
+      app.kubernetes.io/name: integrena-default-worker
       app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 {{- end }}

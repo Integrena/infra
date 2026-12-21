@@ -25,19 +25,26 @@ workers:
     repository: integrena-runtime
     tag: "0.2.0"
     digest: "sha256:3333333333333333333333333333333333333333333333333333333333333333"
-  stormOutage:
+  stream:
     replicaCount: 4
     minReplicas: 4
     maxReplicas: 30
     minAvailable: 2
     keda:
       enabled: true
+      topic: "energy.outages.realtime"
+      consumerGroup: "integrena-stream-workers"
       lagThreshold: "500"
-  amiBulk:
+  critical:
     replicaCount: 4
+    minReplicas: 4
+    maxReplicas: 20
     minAvailable: 2
-  commandErp:
+  default:
     replicaCount: 3
+    minAvailable: 2
+  batch:
+    replicaCount: 4
     minAvailable: 2
 
 ingress:

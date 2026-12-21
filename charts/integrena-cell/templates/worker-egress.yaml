@@ -1,13 +1,13 @@
-{{- range .Values.workers.hesVendors }}
+{{- range .Values.workers.egress }}
 ---
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: {{ $.Release.Name }}-hes-{{ .vendor }}
+  name: {{ $.Release.Name }}-egress-{{ .slug }}
   labels:
     {{- include "integrena-cell.labels" $ | nindent 4 }}
-    integrena.io/bulkhead: hes-vendor
-    integrena.io/hes-vendor: {{ .vendor | quote }}
+    integrena.io/bulkhead: egress
+    integrena.io/egress-slug: {{ .slug | quote }}
   {{- with .serviceAccountAnnotations }}
   annotations:
     {{- toYaml . | nindent 4 }}
@@ -17,12 +17,12 @@ automountServiceAccountToken: false
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ $.Release.Name }}-hes-{{ .vendor }}-worker
+  name: {{ $.Release.Name }}-egress-{{ .slug }}-worker
   labels:
     {{- include "integrena-cell.labels" $ | nindent 4 }}
-    app.kubernetes.io/name: integrena-hes-{{ .vendor }}-worker
-    integrena.io/bulkhead: hes-vendor
-    integrena.io/hes-vendor: {{ .vendor | quote }}
+    app.kubernetes.io/name: integrena-egress-{{ .slug }}-worker
+    integrena.io/bulkhead: egress
+    integrena.io/egress-slug: {{ .slug | quote }}
   annotations:
     argocd.argoproj.io/sync-wave: "1"
 spec:
@@ -30,42 +30,42 @@ spec:
   revisionHistoryLimit: 5
   selector:
     matchLabels:
-      app.kubernetes.io/name: integrena-hes-{{ .vendor }}-worker
+      app.kubernetes.io/name: integrena-egress-{{ .slug }}-worker
       app.kubernetes.io/instance: {{ $.Release.Name }}
   template:
     metadata:
       labels:
         {{- include "integrena-cell.labels" $ | nindent 8 }}
-        app.kubernetes.io/name: integrena-hes-{{ .vendor }}-worker
-        integrena.io/bulkhead: hes-vendor
-        integrena.io/hes-vendor: {{ .vendor | quote }}
+        app.kubernetes.io/name: integrena-egress-{{ .slug }}-worker
+        integrena.io/bulkhead: egress
+        integrena.io/egress-slug: {{ .slug | quote }}
     spec:
-      serviceAccountName: {{ $.Release.Name }}-hes-{{ .vendor }}
+      serviceAccountName: {{ $.Release.Name }}-egress-{{ .slug }}
       automountServiceAccountToken: false
       {{- include "integrena-cell.imagePullSecrets" $ | nindent 6 }}
       securityContext:
         {{- include "integrena-cell.podSecurityContext" $ | nindent 8 }}
+      {{- include "integrena-cell.topologySpread" (dict "name" (printf "integrena-egress-%s-worker" .slug) "instance" $.Release.Name) | nindent 6 }}
       terminationGracePeriodSeconds: 60
       containers:
-        - name: hes-vendor-worker
+        - name: egress-worker
           image: {{ include "integrena-cell.image" (dict "registry" $.Values.global.imageRegistry "airgapMirror" $.Values.global.airgapMirrorRegistry "image" $.Values.workers.image) | quote }}
           imagePullPolicy: {{ $.Values.global.imagePullPolicy }}
           args:
-            {{- toYaml .args | nindent 12 }}
+            - "worker"
+            - "temporal"
+            - "--egress"
+            - {{ .slug | quote }}
+            {{- if .maxRequestsPerSecond }}
+            - "--max-rps"
+            - {{ .maxRequestsPerSecond | quote }}
+            {{- end }}
           env:
             {{- include "integrena-cell.commonEnv" $ | nindent 12 }}
-            - name: INTEGRENA_WORKER_ROLE
-              value: "hes-vendor"
-            - name: INTEGRENA_HES_VENDOR
-              value: {{ .vendor | quote }}
-            {{- if .maxRequestsPerSecond }}
-            - name: INTEGRENA_HES_MAX_RPS
-              value: {{ .maxRequestsPerSecond | quote }}
-            {{- end }}
             - name: INTEGRENA_MTLS_DIR
               value: "/var/run/integrena/mtls"
             - name: OTEL_SERVICE_NAME
-              value: "{{ $.Values.global.utilityId }}-hes-{{ .vendor }}-worker"
+              value: "{{ $.Values.global.utilityId }}-egress-{{ .slug }}-worker"
             {{- with .extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -91,7 +91,7 @@ spec:
             - name: cell-secrets
               mountPath: /var/run/integrena/secrets
               readOnly: true
-            - name: hes-mtls-certs
+            - name: egress-mtls-certs
               mountPath: /var/run/integrena/mtls
               readOnly: true
           securityContext:
@@ -104,25 +104,26 @@ spec:
           secret:
             secretName: {{ $.Values.externalSecrets.cellSecretsName | quote }}
             optional: {{ not $.Values.externalSecrets.enabled }}
-        - name: hes-mtls-certs
+        - name: egress-mtls-certs
           secret:
-            secretName: {{ $.Values.externalSecrets.hesMtlsSecretName | quote }}
+            secretName: {{ $.Values.externalSecrets.egressMtlsSecretName | quote }}
             optional: {{ not $.Values.externalSecrets.enabled }}
-{{- if .minAvailable }}
+{{- if gt (int .minAvailable) 0 }}
 ---
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
-  name: {{ $.Release.Name }}-hes-{{ .vendor }}-worker
+  name: {{ $.Release.Name }}-egress-{{ .slug }}-worker
   labels:
     {{- include "integrena-cell.labels" $ | nindent 4 }}
-    app.kubernetes.io/name: integrena-hes-{{ .vendor }}-worker
-    integrena.io/bulkhead: hes-vendor
+    app.kubernetes.io/name: integrena-egress-{{ .slug }}-worker
+    integrena.io/bulkhead: egress
+    integrena.io/egress-slug: {{ .slug | quote }}
 spec:
   minAvailable: {{ .minAvailable }}
   selector:
     matchLabels:
-      app.kubernetes.io/name: integrena-hes-{{ .vendor }}-worker
+      app.kubernetes.io/name: integrena-egress-{{ .slug }}-worker
       app.kubernetes.io/instance: {{ $.Release.Name }}
 {{- end }}
 {{- end }}

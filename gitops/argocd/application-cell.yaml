@@ -15,7 +15,7 @@ spec:
   sources:
     - repoURL: ghcr.io/integrena/charts
       chart: integrena-cell
-      targetRevision: "0.2.0"
+      targetRevision: "0.3.0"
       helm:
         releaseName: integrena-cell
         valueFiles:
@@ -30,7 +30,12 @@ spec:
   ignoreDifferences:
     - group: apps
       kind: Deployment
-      name: integrena-cell-storm-outage-worker
+      name: integrena-cell-stream-worker
+      jsonPointers:
+        - /spec/replicas
+    - group: apps
+      kind: Deployment
+      name: integrena-cell-critical-worker
       jsonPointers:
         - /spec/replicas
   syncPolicy:

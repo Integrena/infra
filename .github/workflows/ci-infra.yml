@@ -145,7 +145,7 @@ jobs:
       - name: Run Python infrastructure contract tests
         run: |
           python -m pip install --quiet pytest pyyaml jsonschema
-          pytest -v tests/test_infra_contracts.py
+          pytest -v tests/
 
   infra-quality-gates:
     name: Infra Quality Gates

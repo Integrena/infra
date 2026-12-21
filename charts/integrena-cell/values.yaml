@@ -38,11 +38,11 @@ security:
     - "10.0.0.0/8"
   oidcEgressCidrs:
     - "10.0.0.0/8"
-  # Explicit HES / MDM / SAP PrivateLink or VPN CIDRs reachable ONLY by command-erp-worker
-  commandErpExternalCidrs:
+  # Explicit external connector / ERP / vendor PrivateLink or VPN CIDRs reachable ONLY by default & egress workers
+  egressExternalCidrs:
     - "10.0.0.0/8"
-  # Explicit OMS endpoint CIDRs reachable ONLY by storm-outage-worker
-  omsExternalCidrs:
+  # Explicit critical-path external endpoint CIDRs reachable ONLY by critical-tier workers
+  criticalExternalCidrs:
     - "10.0.0.0/8"
   # Optional SFTP inbound CIDRs (e.g. utility HES SFTP drop sources) when optionalComponents.sftpgo.enabled=true
   sftpIngressCidrs:
@@ -52,8 +52,6 @@ endpoints:
   temporalAddress: "temporal.integrena-platform.svc.cluster.local:7233"
   temporalNamespace: "default"
   kafkaBootstrapServers: "kafka.integrena-platform.svc.cluster.local:9093"
-  kafkaOutageTopic: "energy.outages.realtime"
-  kafkaConsumerGroup: "integrena-storm-outage-workers"
   objectStoreScheme: "s3"
   objectStoreEndpoint: "https://s3.utility.internal"
   objectStoreBucket: "integrena-data"
@@ -72,7 +70,7 @@ externalSecrets:
   databaseSecretName: "integrena-db-credentials"
   cellSecretsName: "integrena-cell-secrets"
   objectStoreSecretName: "integrena-object-store-credentials"
-  hesMtlsSecretName: "integrena-hes-mtls-certs"
+  egressMtlsSecretName: "integrena-egress-mtls-certs"
   secretStoreRef:
     kind: ClusterSecretStore
     name: utility-secret-store
@@ -81,20 +79,22 @@ externalSecrets:
     oidcClientSecret: "integrena/oidc/client_secret"
     objectStoreAccessKey: "integrena/object_store/access_key"
     objectStoreSecretKey: "integrena/object_store/secret_key"
-    hesMtlsCert: "integrena/hes/mtls_client_cert_pem"
-    hesMtlsKey: "integrena/hes/mtls_client_key_pem"
-    hesCaBundle: "integrena/hes/ca_bundle_pem"
+    egressMtlsCert: "integrena/egress/mtls_client_cert_pem"
+    egressMtlsKey: "integrena/egress/mtls_client_key_pem"
+    egressCaBundle: "integrena/egress/ca_bundle_pem"
 
 serviceAccounts:
   api:
     annotations: {}
   web:
     annotations: {}
-  stormOutage:
+  stream:
     annotations: {}
-  amiBulk:
+  critical:
     annotations: {}
-  commandErp:
+  default:
+    annotations: {}
+  batch:
     annotations: {}
   migrator:
     annotations: {}
@@ -187,11 +187,11 @@ migrations:
   command:
     - "python"
     - "-m"
-    - "alembic"
+    - "runtime.migrate"
     - "-c"
-    - "/app/platform/database/alembic.ini"
+    - "/app/migrations/alembic.ini"
     - "upgrade"
-    - "head"
+    - "heads"
   resources:
     requests:
       cpu: "250m"
@@ -212,7 +212,10 @@ workers:
     - "sh"
     - "-c"
     - "kill -0 1"
-  stormOutage:
+  # All domain workflows execute inside this fixed set of SLA/resource bulkheads.
+  # Adding new workflows NEVER adds new Kubernetes Deployments; assign workflows to a tier.
+  # Args are passed to ENTRYPOINT ["python", "-m"] in Dockerfile.runtime.
+  stream:
     enabled: true
     autoscalingEnabled: true
     replicaCount: 2
@@ -220,13 +223,23 @@ workers:
     maxReplicas: 30
     minAvailable: 1
     targetCpuUtilizationPercentage: 70
+    # Optional single-trigger filters (topic/consumerGroup require trigger to be set).
+    trigger: ""
+    topic: ""
+    consumerGroup: ""
+    connection: ""
     keda:
       enabled: false
+      topic: ""
+      consumerGroup: ""
       lagThreshold: "500"
       pollingInterval: 10
       cooldownPeriod: 120
-    args:
-      - "energy.storm_worker"
+      # Required TLS/SASL settings for production cloud brokers (AWS MSK, Event Hubs, OCI Streaming, Strimzi).
+      tls: "enable"
+      authenticationRef:
+        name: ""
+        kind: "TriggerAuthentication"
     resources:
       requests:
         cpu: "500m"
@@ -237,28 +250,38 @@ workers:
         memory: "2Gi"
         ephemeral-storage: "512Mi"
     extraEnv: []
-  amiBulk:
+  critical:
     enabled: true
+    autoscalingEnabled: true
     replicaCount: 2
+    minReplicas: 2
+    maxReplicas: 20
     minAvailable: 1
+    targetCpuUtilizationPercentage: 70
     args:
-      - "energy.workers.ami_bulk"
+      - "worker"
+      - "temporal"
+      - "--tier"
+      - "critical"
     resources:
       requests:
-        cpu: "2000m"
-        memory: "4Gi"
-        ephemeral-storage: "2Gi"
+        cpu: "500m"
+        memory: "1Gi"
+        ephemeral-storage: "256Mi"
       limits:
-        cpu: "4000m"
-        memory: "8Gi"
-        ephemeral-storage: "4Gi"
+        cpu: "1500m"
+        memory: "2Gi"
+        ephemeral-storage: "512Mi"
     extraEnv: []
-  commandErp:
+  default:
     enabled: true
     replicaCount: 2
     minAvailable: 1
     args:
-      - "energy.workers.command_erp"
+      - "worker"
+      - "temporal"
+      - "--tier"
+      - "default"
     resources:
       requests:
         cpu: "1000m"
@@ -269,17 +292,35 @@ workers:
         memory: "4Gi"
         ephemeral-storage: "512Mi"
     extraEnv: []
-  # Optional Worker Pool 4: Dedicated per-HES rate-limited bulkhead deployments (e.g. itron @ 10 req/s)
-  # Example entry:
-  #   - vendor: "itron"
+  batch:
+    enabled: true
+    replicaCount: 2
+    minAvailable: 1
+    args:
+      - "worker"
+      - "temporal"
+      - "--tier"
+      - "batch"
+    resources:
+      requests:
+        cpu: "2000m"
+        memory: "4Gi"
+        ephemeral-storage: "2Gi"
+      limits:
+        cpu: "4000m"
+        memory: "8Gi"
+        ephemeral-storage: "4Gi"
+    extraEnv: []
+  # Optional dynamic per-connection rate-limited egress bulkheads (e.g. external vendor APIs @ 10 req/s).
+  # Example entry (args auto-derive to ["worker", "temporal", "--egress", "<slug>", "--max-rps", "<rps>"] if omitted):
+  #   - slug: "itron"
   #     replicaCount: 2
   #     minAvailable: 1
   #     maxRequestsPerSecond: 10
-  #     args: ["energy.workers.hes_vendor", "--vendor", "itron"]
   #     resources:
   #       requests: { cpu: "500m", memory: "1Gi", ephemeral-storage: "256Mi" }
   #       limits: { cpu: "1000m", memory: "2Gi", ephemeral-storage: "512Mi" }
-  hesVendors: []
+  egress: []
 
 optionalComponents:
   sftpgo:

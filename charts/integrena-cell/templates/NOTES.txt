@@ -8,10 +8,11 @@ Integrena Single-Tenant Utility Cell deployed!
 Active Bulkheads & Optional Components:
   - Operations API:        {{ .Values.api.enabled }} (Service: {{ .Release.Name }}-api:{{ .Values.api.service.port }}, readiness: /readyz)
   - Operations Cockpit UI: {{ .Values.web.enabled }} (Service: {{ .Release.Name }}-web:{{ .Values.web.service.port }})
-  - Storm Outage Worker:   {{ .Values.workers.stormOutage.enabled }} (KEDA: {{ .Values.workers.stormOutage.keda.enabled }})
-  - AMI Bulk Worker:       {{ .Values.workers.amiBulk.enabled }}
-  - Command & ERP Worker:  {{ .Values.workers.commandErp.enabled }}
-  - Per-HES Vendor Pools:  {{ len .Values.workers.hesVendors }}
+  - Stream Bridge Worker:  {{ .Values.workers.stream.enabled }} (KEDA: {{ .Values.workers.stream.keda.enabled }})
+  - Critical Tier Worker:  {{ .Values.workers.critical.enabled }} (HPA: {{ .Values.workers.critical.autoscalingEnabled }})
+  - Default Tier Worker:   {{ .Values.workers.default.enabled }}
+  - Batch Tier Worker:     {{ .Values.workers.batch.enabled }}
+  - Egress Connector Pools: {{ len .Values.workers.egress }}
   - SFTPGo Drop Server:    {{ .Values.optionalComponents.sftpgo.enabled }}
   - Polaris Iceberg Cat.:  {{ .Values.optionalComponents.polarisIcebergCatalog.enabled }}
   - TLS Ops Ingress:       {{ .Values.ingress.enabled }}{{ if .Values.ingress.enabled }} (https://{{ .Values.ingress.host }}){{ end }}

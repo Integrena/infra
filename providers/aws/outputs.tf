@@ -29,7 +29,7 @@ output "irsa_role_arns" {
   value = {
     oidc_provider_arn = aws_iam_openid_connect_provider.eks.arn
     eso               = aws_iam_role.eso.arn
-    ami_bulk          = aws_iam_role.ami_bulk.arn
+    batch_worker      = aws_iam_role.batch_worker.arn
     api_readonly      = aws_iam_role.api_readonly.arn
   }
 }

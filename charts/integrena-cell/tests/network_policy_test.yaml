@@ -1,0 +1,63 @@
+suite: Zero-Trust NetworkPolicy Bulkheads
+templates:
+  - network-policy-bulkhead.yaml
+tests:
+  - it: enforces default-deny policy and optional SFTPGo/Polaris bulkheads
+    template: network-policy-bulkhead.yaml
+    set:
+      optionalComponents.sftpgo.enabled: true
+      optionalComponents.polarisIcebergCatalog.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 11
+      - isKind:
+          of: NetworkPolicy
+        documentIndex: 0
+      - equal:
+          path: spec.policyTypes
+          value:
+            - Ingress
+            - Egress
+        documentIndex: 0
+      - equal:
+          path: metadata.labels["integrena.io/bulkhead"]
+          value: sftpgo
+        documentIndex: 9
+      - equal:
+          path: metadata.labels["integrena.io/bulkhead"]
+          value: polaris
+        documentIndex: 10
+
+  - it: allows observability scrape ingress on api when serviceMonitor is enabled
+    template: network-policy-bulkhead.yaml
+    documentIndex: 2
+    set:
+      observability.serviceMonitor.enabled: true
+    asserts:
+      - contains:
+          path: spec.ingress[0].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: observability
+
+  - it: renders bulkhead-egress policy when workers.egress is configured
+    template: network-policy-bulkhead.yaml
+    set:
+      workers.egress:
+        - slug: "itron"
+          replicaCount: 1
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "500m"
+              memory: "1Gi"
+    asserts:
+      - hasDocuments:
+          count: 10
+      - equal:
+          path: metadata.labels["integrena.io/bulkhead"]
+          value: egress
+        documentIndex: 9

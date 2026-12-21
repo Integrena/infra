@@ -14,15 +14,20 @@ web:
   minAvailable: 0
 
 workers:
-  stormOutage:
+  stream:
     replicaCount: 1
     minReplicas: 1
     maxReplicas: 5
     minAvailable: 0
-  amiBulk:
+  critical:
+    replicaCount: 1
+    minReplicas: 1
+    maxReplicas: 5
+    minAvailable: 0
+  default:
     replicaCount: 1
     minAvailable: 0
-  commandErp:
+  batch:
     replicaCount: 1
     minAvailable: 0
 
