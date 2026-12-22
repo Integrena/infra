@@ -1,0 +1,84 @@
+{
+  "tabId": "temporal",
+  "name": "Temporal",
+  "panels": [
+    {
+      "id": "tp_nodes_up",
+      "type": "metric",
+      "span": "half",
+      "unit": "numbers",
+      "title": "Temporal Nodes Online",
+      "description": "Active Temporal server endpoints reporting metrics",
+      "queries": [
+        { "query": "sum(up{service_name=\"temporal\",service_instance_id=~\"$service_instance_id\"})" }
+      ]
+    },
+    {
+      "id": "tp_total_rps",
+      "type": "metric",
+      "span": "half",
+      "unit": "numbers",
+      "title": "Temporal Total Requests / sec",
+      "description": "Aggregate Temporal service throughput",
+      "queries": [
+        { "query": "sum(rate(service_requests{server_address=\"temporal\",service_instance_id=~\"$service_instance_id\"}[5m]))" }
+      ]
+    },
+    {
+      "id": "tp_service_reqs",
+      "type": "line",
+      "span": "half",
+      "unit": "numbers",
+      "title": "Temporal Service Requests / sec (Top Operations by Node)",
+      "description": "Workflow & activity polling/dispatch rate per operation and node",
+      "queries": [
+        {
+          "query": "topk(8, sum by (operation, service_instance_id) (rate(service_requests{server_address=\"temporal\",service_instance_id=~\"$service_instance_id\"}[5m])))",
+          "legend": "{operation} ({service_instance_id})"
+        }
+      ]
+    },
+    {
+      "id": "tp_persistence_reqs",
+      "type": "line",
+      "span": "half",
+      "unit": "numbers",
+      "title": "Temporal Persistence Requests / sec (Top Operations)",
+      "description": "Temporal PostgreSQL state persistence load",
+      "queries": [
+        {
+          "query": "topk(8, sum by (operation, service_instance_id) (rate(persistence_requests{server_address=\"temporal\",service_instance_id=~\"$service_instance_id\"}[5m])))",
+          "legend": "{operation} ({service_instance_id})"
+        }
+      ]
+    },
+    {
+      "id": "tp_persistence_lat",
+      "type": "line",
+      "span": "half",
+      "unit": "seconds",
+      "title": "Temporal Persistence Avg Latency (s) by Node",
+      "description": "Average persistence round-trip latency against PostgreSQL per node",
+      "queries": [
+        {
+          "query": "sum by (service_instance_id) (rate(persistence_latency_sum{server_address=\"temporal\",service_instance_id=~\"$service_instance_id\"}[5m])) / clamp_min(sum by (service_instance_id) (rate(persistence_latency_count{server_address=\"temporal\",service_instance_id=~\"$service_instance_id\"}[5m])), 0.001)",
+          "legend": "{service_instance_id}"
+        }
+      ]
+    },
+    {
+      "id": "tp_poll_timeouts",
+      "type": "line",
+      "span": "half",
+      "unit": "numbers",
+      "title": "Worker Poll Timeouts / sec by Namespace & Node",
+      "description": "Idle long-poll expirations per namespace and node",
+      "queries": [
+        {
+          "query": "sum by (namespace, service_instance_id) (rate(poll_timeouts{server_address=\"temporal\",service_instance_id=~\"$service_instance_id\"}[5m]))",
+          "legend": "{namespace} ({service_instance_id})"
+        }
+      ]
+    }
+  ]
+}

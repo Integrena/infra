@@ -1,0 +1,100 @@
+{
+  "tabId": "clickhouse",
+  "name": "ClickHouse",
+  "panels": [
+    {
+      "id": "ch_nodes_up",
+      "type": "metric",
+      "span": "quarter",
+      "unit": "numbers",
+      "title": "ClickHouse Nodes Online",
+      "description": "Active ClickHouse shard/replica nodes responding on :9363/metrics",
+      "queries": [
+        { "query": "sum(up{service_name=\"clickhouse\",service_instance_id=~\"$service_instance_id\"})" }
+      ]
+    },
+    {
+      "id": "ch_queries",
+      "type": "metric",
+      "span": "quarter",
+      "unit": "numbers",
+      "title": "Active Queries (Cluster Total)",
+      "description": "Concurrent OLAP queries across all ClickHouse nodes",
+      "queries": [
+        { "query": "sum(clickhousemetrics_query{service_instance_id=~\"$service_instance_id\"})" }
+      ]
+    },
+    {
+      "id": "ch_max_parts",
+      "type": "metric",
+      "span": "quarter",
+      "unit": "numbers",
+      "title": "Max Parts Per Partition (Worst Node)",
+      "description": "Peak MergeTree part count across all ClickHouse nodes (warning > 200)",
+      "queries": [
+        { "query": "max(clickhouseasyncmetrics_maxpartcountforpartition{service_instance_id=~\"$service_instance_id\"})" }
+      ]
+    },
+    {
+      "id": "ch_disk_avail",
+      "type": "metric",
+      "span": "quarter",
+      "unit": "bytes",
+      "title": "Min Disk Available (Worst Node)",
+      "description": "Lowest free default-disk space across ClickHouse nodes",
+      "queries": [
+        { "query": "min(clickhouseasyncmetrics_diskavailable_default{service_instance_id=~\"$service_instance_id\"})" }
+      ]
+    },
+    {
+      "id": "ch_mem_by_node",
+      "type": "line",
+      "span": "half",
+      "unit": "bytes",
+      "title": "ClickHouse Resident & Tracked Memory by Node",
+      "description": "Per-node ClickHouse memory pressure across every shard/replica",
+      "queries": [
+        {
+          "query": "sum by (service_instance_id) (clickhouseasyncmetrics_memoryresident{service_instance_id=~\"$service_instance_id\"})",
+          "legend": "Resident ({service_instance_id})"
+        },
+        {
+          "query": "sum by (service_instance_id) (clickhousemetrics_memorytracking{service_instance_id=~\"$service_instance_id\"})",
+          "legend": "Tracked ({service_instance_id})"
+        }
+      ]
+    },
+    {
+      "id": "ch_merges_by_node",
+      "type": "line",
+      "span": "half",
+      "unit": "numbers",
+      "title": "Background Merges & Parts by Node",
+      "description": "Per-node MergeTree compaction tasks and max part count",
+      "queries": [
+        {
+          "query": "sum by (service_instance_id) (clickhousemetrics_backgroundmergesandmutationspooltask{service_instance_id=~\"$service_instance_id\"})",
+          "legend": "Merges ({service_instance_id})"
+        },
+        {
+          "query": "max by (service_instance_id) (clickhouseasyncmetrics_maxpartcountforpartition{service_instance_id=~\"$service_instance_id\"})",
+          "legend": "Max Parts ({service_instance_id})"
+        }
+      ]
+    },
+    {
+      "id": "ch_disk_by_node",
+      "type": "line",
+      "span": "full",
+      "unit": "bytes",
+      "title": "ClickHouse Available Disk by Node",
+      "description": "Per-node free disk capacity across ClickHouse cluster",
+      "queries": [
+        {
+          "query": "sum by (service_instance_id) (clickhouseasyncmetrics_diskavailable_default{service_instance_id=~\"$service_instance_id\"})",
+          "legend": "{service_instance_id}"
+        }
+      ]
+    }
+  ]
+}

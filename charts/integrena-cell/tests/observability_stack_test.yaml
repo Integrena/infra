@@ -1,0 +1,107 @@
+suite: Enterprise OpenObserve, OTel Collector, OAuth2 Proxy, and Provisioner Stack
+templates:
+  - observability-openobserve.yaml
+  - observability-otel-collector.yaml
+  - observability-oauth2-proxy.yaml
+  - observability-provisioner-job.yaml
+tests:
+  - it: renders HA OpenObserve with stateless S3+Postgres storage, bounded cache, and peer NetworkPolicy
+    template: observability-openobserve.yaml
+    set:
+      observability.openobserve.enabled: true
+      observability.openobserve.s3.bucket: "utility-obs"
+      observability.openobserve.s3.endpoint: "https://s3.us-east-1.amazonaws.com"
+    asserts:
+      - isKind:
+          of: Deployment
+        documentIndex: 2
+      - equal:
+          path: spec.template.spec.volumes[0].emptyDir.sizeLimit
+          value: "1Gi"
+        documentIndex: 2
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+        documentIndex: 2
+      - isKind:
+          of: NetworkPolicy
+        documentIndex: 5
+      - contains:
+          path: spec.egress[0].to
+          content:
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: integrena-openobserve
+                app.kubernetes.io/instance: RELEASE-NAME
+        documentIndex: 5
+
+  - it: renders OTel Collector as Restricted-PSS Deployment with read-only RBAC and events.k8s.io
+    template: observability-otel-collector.yaml
+    set:
+      observability.otelCollector.enabled: true
+    asserts:
+      - isKind:
+          of: ClusterRole
+        documentIndex: 1
+      - contains:
+          path: rules
+          content:
+            apiGroups: ["events.k8s.io"]
+            resources: ["events"]
+            verbs: ["get", "list", "watch"]
+        documentIndex: 1
+      - isKind:
+          of: Deployment
+        documentIndex: 5
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.runAsNonRoot
+          value: true
+        documentIndex: 5
+      - isKind:
+          of: NetworkPolicy
+        documentIndex: 7
+
+  - it: renders OAuth2 Proxy with reverse-proxy flag, OIDC group claim, and TLS-only Ingress
+    template: observability-oauth2-proxy.yaml
+    set:
+      observability.oauth2Proxy.enabled: true
+      observability.oauth2Proxy.ingress.enabled: true
+    asserts:
+      - isKind:
+          of: Deployment
+        documentIndex: 2
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: "--reverse-proxy=true"
+        documentIndex: 2
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: "--oidc-groups-claim=groups"
+        documentIndex: 2
+      - isKind:
+          of: Ingress
+        documentIndex: 5
+      - equal:
+          path: spec.tls[0].secretName
+          value: "integrena-obs-tls"
+        documentIndex: 5
+
+  - it: renders Provisioner as ArgoCD PostSync Job with Restricted PSS and zero-trust NetworkPolicy
+    template: observability-provisioner-job.yaml
+    set:
+      observability.provisioner.enabled: true
+    asserts:
+      - isKind:
+          of: Job
+        documentIndex: 1
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/hook"]
+          value: PostSync
+        documentIndex: 1
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+        documentIndex: 1
+      - isKind:
+          of: NetworkPolicy
+        documentIndex: 2

@@ -1,0 +1,22 @@
+{
+  "policies": [
+    {
+      "streamName": "_o2_dbm_server",
+      "streamType": "logs",
+      "retentionDays": 7,
+      "rationale": "High-volume PostgreSQL EXPLAIN plans and top-query snapshots"
+    },
+    {
+      "streamName": "default",
+      "streamType": "logs",
+      "retentionDays": 30,
+      "rationale": "Application and container JSON logs with trace_id correlation"
+    },
+    {
+      "streamName": "default",
+      "streamType": "traces",
+      "retentionDays": 30,
+      "rationale": "Distributed OTLP traces across API and workers"
+    }
+  ]
+}

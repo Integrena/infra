@@ -1,0 +1,81 @@
+{
+  "tabId": "identity_api",
+  "name": "Keycloak & API",
+  "panels": [
+    {
+      "id": "id_keycloak_up",
+      "type": "metric",
+      "span": "third",
+      "unit": "numbers",
+      "title": "Keycloak Nodes Online",
+      "description": "Keycloak OIDC nodes reporting healthy metrics",
+      "queries": [
+        { "query": "sum(up{service_name=\"keycloak\",service_instance_id=~\"$service_instance_id\"})" }
+      ]
+    },
+    {
+      "id": "id_keycloak_jvm",
+      "type": "metric",
+      "span": "third",
+      "unit": "bytes",
+      "title": "Keycloak JVM Memory Used",
+      "description": "Total JVM memory used across Keycloak nodes",
+      "queries": [
+        { "query": "sum(jvm_memory_used_bytes{service_name=\"keycloak\",service_instance_id=~\"$service_instance_id\"})" }
+      ]
+    },
+    {
+      "id": "id_api_total",
+      "type": "metric",
+      "span": "third",
+      "unit": "numbers",
+      "title": "Operations API Total Requests",
+      "description": "Cumulative HTTP requests served by Operations API",
+      "queries": [
+        { "query": "sum(integrena_http_requests_total)" }
+      ]
+    },
+    {
+      "id": "id_api_routes",
+      "type": "line",
+      "span": "half",
+      "unit": "numbers",
+      "title": "Operations API Requests by Route & Status",
+      "description": "Low-cardinality route-template traffic breakdown",
+      "queries": [
+        {
+          "query": "sum by (method, route, status_code) (integrena_http_requests_total)",
+          "legend": "{method} {route} ({status_code})"
+        }
+      ]
+    },
+    {
+      "id": "id_api_duration",
+      "type": "line",
+      "span": "half",
+      "unit": "milliseconds",
+      "title": "Operations API Mean Latency (ms) by Route",
+      "description": "Average HTTP response duration per route template",
+      "queries": [
+        {
+          "query": "sum by (route) (integrena_http_request_duration_ms_sum) / clamp_min(sum by (route) (integrena_http_request_duration_ms_count), 1)",
+          "legend": "{route}"
+        }
+      ]
+    },
+    {
+      "id": "id_keycloak_jvm_line",
+      "type": "line",
+      "span": "full",
+      "unit": "bytes",
+      "title": "Keycloak JVM Memory by Node & Area",
+      "description": "Per-node heap vs non-heap memory footprint for Keycloak SSO",
+      "queries": [
+        {
+          "query": "sum by (area, service_instance_id) (jvm_memory_used_bytes{service_name=\"keycloak\",service_instance_id=~\"$service_instance_id\"})",
+          "legend": "{area} ({service_instance_id})"
+        }
+      ]
+    }
+  ]
+}

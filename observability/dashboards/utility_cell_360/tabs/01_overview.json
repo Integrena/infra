@@ -1,0 +1,110 @@
+{
+  "tabId": "overview",
+  "name": "Overview",
+  "panels": [
+    {
+      "id": "ov_scrape_targets_up",
+      "type": "metric",
+      "span": "quarter",
+      "unit": "numbers",
+      "title": "Cluster Nodes Up",
+      "description": "Total scraped infra nodes currently UP across ClickHouse, Redpanda, Temporal, Polaris, and Keycloak",
+      "queries": [
+        { "query": "sum(up{service_instance_id=~\"$service_instance_id\"})" }
+      ]
+    },
+    {
+      "id": "ov_kafka_brokers",
+      "type": "metric",
+      "span": "quarter",
+      "unit": "numbers",
+      "title": "Kafka / Redpanda Brokers Online",
+      "description": "Active Kafka-protocol brokers registered in cluster metadata",
+      "queries": [
+        { "query": "sum(kafka_brokers{host_name=~\"$host_name\"})" }
+      ]
+    },
+    {
+      "id": "ov_kafka_lag",
+      "type": "metric",
+      "span": "quarter",
+      "unit": "numbers",
+      "title": "Kafka Total Consumer Lag",
+      "description": "Unprocessed messages across worker consumer groups (0 = caught up)",
+      "queries": [
+        { "query": "sum(kafka_consumer_group_lag{topic=~\"$topic\"})" }
+      ]
+    },
+    {
+      "id": "ov_pg_backends",
+      "type": "metric",
+      "span": "quarter",
+      "unit": "numbers",
+      "title": "PostgreSQL Active Connections",
+      "description": "Active backend sessions across PostgreSQL nodes",
+      "drilldownLogs": {
+        "name": "Inspect PostgreSQL top queries & plans",
+        "sql": "SELECT * FROM \"_o2_dbm_server\" WHERE db_system_name = 'postgresql'"
+      },
+      "queries": [
+        { "query": "sum(postgresql_backends{host_name=~\"$host_name\"})" }
+      ]
+    },
+    {
+      "id": "ov_targets_by_node",
+      "type": "line",
+      "span": "half",
+      "unit": "numbers",
+      "title": "Cluster Node Availability (1 = UP, per Node)",
+      "description": "Individual node health across every scraped ClickHouse, Redpanda, Temporal, Polaris, and Keycloak instance",
+      "queries": [
+        {
+          "query": "up{service_instance_id=~\"$service_instance_id\"}",
+          "legend": "{service_name} ({service_instance_id})"
+        }
+      ]
+    },
+    {
+      "id": "ov_http_health",
+      "type": "line",
+      "span": "half",
+      "unit": "numbers",
+      "title": "HTTP Health Probes (1 = 2xx UP)",
+      "description": "Live reachability of ClickHouse, RustFS, Polaris, SFTPGo, and Keycloak endpoints",
+      "queries": [
+        {
+          "query": "httpcheck_status{http_status_class=\"2xx\",host_name=~\"$host_name\"}",
+          "legend": "{http_url}"
+        }
+      ]
+    },
+    {
+      "id": "ov_http_duration",
+      "type": "line",
+      "span": "half",
+      "unit": "milliseconds",
+      "title": "HTTP Health Probe Latency (ms)",
+      "description": "End-to-end probe latency across infrastructure endpoints",
+      "queries": [
+        {
+          "query": "httpcheck_duration{host_name=~\"$host_name\"}",
+          "legend": "{http_url}"
+        }
+      ]
+    },
+    {
+      "id": "ov_api_rps",
+      "type": "line",
+      "span": "half",
+      "unit": "numbers",
+      "title": "Operations API Requests by Route & Status",
+      "description": "Low-cardinality route-template traffic across Integrena Operations API",
+      "queries": [
+        {
+          "query": "sum by (route, status_code) (integrena_http_requests_total)",
+          "legend": "{route} ({status_code})"
+        }
+      ]
+    }
+  ]
+}

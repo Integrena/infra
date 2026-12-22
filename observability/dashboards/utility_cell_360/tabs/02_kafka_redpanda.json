@@ -1,0 +1,106 @@
+{
+  "tabId": "kafka",
+  "name": "Kafka & Redpanda",
+  "panels": [
+    {
+      "id": "kf_brokers",
+      "type": "metric",
+      "span": "quarter",
+      "unit": "numbers",
+      "title": "Active Brokers",
+      "description": "Kafka-protocol brokers online in cluster metadata",
+      "queries": [
+        { "query": "sum(kafka_brokers{host_name=~\"$host_name\"})" }
+      ]
+    },
+    {
+      "id": "kf_topics",
+      "type": "metric",
+      "span": "quarter",
+      "unit": "numbers",
+      "title": "Total Topic Partitions",
+      "description": "Total partitions across selected topics (includes .dlq topics)",
+      "queries": [
+        { "query": "sum(kafka_topic_partitions{topic=~\"$topic\"})" }
+      ]
+    },
+    {
+      "id": "kf_members",
+      "type": "metric",
+      "span": "quarter",
+      "unit": "numbers",
+      "title": "Active Consumer Group Members",
+      "description": "Connected stream worker consumers across all groups",
+      "queries": [
+        { "query": "sum(kafka_consumer_group_members{host_name=~\"$host_name\"})" }
+      ]
+    },
+    {
+      "id": "kf_disk_free",
+      "type": "metric",
+      "span": "quarter",
+      "unit": "bytes",
+      "title": "Broker Free Disk (Min Across Brokers)",
+      "description": "Lowest free disk space across all Redpanda broker nodes",
+      "queries": [
+        { "query": "min(redpanda_storage_disk_free_bytes{service_instance_id=~\"$service_instance_id\"})" }
+      ]
+    },
+    {
+      "id": "kf_lag_by_topic",
+      "type": "line",
+      "span": "half",
+      "unit": "numbers",
+      "title": "Consumer Group Lag by Topic & Group",
+      "description": "Per-topic, per-group consumer lag",
+      "queries": [
+        {
+          "query": "sum by (topic, group) (kafka_consumer_group_lag{topic=~\"$topic\"})",
+          "legend": "{topic} ({group})"
+        }
+      ]
+    },
+    {
+      "id": "kf_offsets_by_topic",
+      "type": "line",
+      "span": "half",
+      "unit": "numbers",
+      "title": "Partition Current Offset by Topic (Includes DLQs)",
+      "description": "High-watermark offset per topic (watch .dlq topics for dead-letter growth)",
+      "queries": [
+        {
+          "query": "sum by (topic) (kafka_partition_current_offset{topic=~\"$topic\"})",
+          "legend": "{topic}"
+        }
+      ]
+    },
+    {
+      "id": "kf_disk_by_broker",
+      "type": "line",
+      "span": "half",
+      "unit": "bytes",
+      "title": "Redpanda Free Disk by Broker Node",
+      "description": "Per-broker available storage across all Redpanda nodes",
+      "queries": [
+        {
+          "query": "sum by (service_instance_id) (redpanda_storage_disk_free_bytes{service_instance_id=~\"$service_instance_id\"})",
+          "legend": "{service_instance_id}"
+        }
+      ]
+    },
+    {
+      "id": "kf_isr",
+      "type": "line",
+      "span": "half",
+      "unit": "numbers",
+      "title": "In-Sync Replicas (ISR) by Topic",
+      "description": "ISR health per topic across broker cluster",
+      "queries": [
+        {
+          "query": "sum by (topic) (kafka_partition_replicas_in_sync{topic=~\"$topic\"})",
+          "legend": "{topic}"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "tabId": "postgres",
+  "name": "PostgreSQL",
+  "panels": [
+    {
+      "id": "pg_backends",
+      "type": "metric",
+      "span": "quarter",
+      "unit": "numbers",
+      "title": "Active Backends",
+      "description": "Current active PostgreSQL connections",
+      "drilldownLogs": {
+        "name": "View PostgreSQL query plans (_o2_dbm_server)",
+        "sql": "SELECT * FROM \"_o2_dbm_server\" WHERE db_system_name = 'postgresql'"
+      },
+      "queries": [
+        { "query": "sum(postgresql_backends{host_name=~\"$host_name\"})" }
+      ]
+    },
+    {
+      "id": "pg_conn_max",
+      "type": "metric",
+      "span": "quarter",
+      "unit": "numbers",
+      "title": "Max Connections Limit",
+      "description": "Configured PostgreSQL max_connections ceiling",
+      "queries": [
+        { "query": "max(postgresql_connection_max{host_name=~\"$host_name\"})" }
+      ]
+    },
+    {
+      "id": "pg_db_size",
+      "type": "metric",
+      "span": "quarter",
+      "unit": "bytes",
+      "title": "Database Size",
+      "description": "Total disk size of tracked PostgreSQL databases",
+      "queries": [
+        { "query": "sum(postgresql_db_size{host_name=~\"$host_name\"})" }
+      ]
+    },
+    {
+      "id": "pg_tables",
+      "type": "metric",
+      "span": "quarter",
+      "unit": "numbers",
+      "title": "User Tables",
+      "description": "Tracked tables in PostgreSQL database",
+      "queries": [
+        { "query": "sum(postgresql_table_count{host_name=~\"$host_name\"})" }
+      ]
+    },
+    {
+      "id": "pg_backends_by_node",
+      "type": "line",
+      "span": "half",
+      "unit": "numbers",
+      "title": "Active Connections by Database & Node",
+      "description": "Per-node, per-database backend connections",
+      "queries": [
+        {
+          "query": "sum by (postgresql_database_name, host_name) (postgresql_backends{host_name=~\"$host_name\"})",
+          "legend": "{postgresql_database_name} ({host_name})"
+        }
+      ]
+    },
+    {
+      "id": "pg_txn_rate",
+      "type": "line",
+      "span": "half",
+      "unit": "numbers",
+      "title": "Commits & Rollbacks / sec by Node",
+      "description": "Transaction commit and rollback rates per PostgreSQL node",
+      "queries": [
+        {
+          "query": "sum by (host_name) (rate(postgresql_commits{host_name=~\"$host_name\"}[5m]))",
+          "legend": "Commits/s ({host_name})"
+        },
+        {
+          "query": "sum by (host_name) (rate(postgresql_rollbacks{host_name=~\"$host_name\"}[5m]))",
+          "legend": "Rollbacks/s ({host_name})"
+        }
+      ]
+    },
+    {
+      "id": "pg_blocks",
+      "type": "line",
+      "span": "full",
+      "unit": "numbers",
+      "title": "Blocks Read (Cache Hit vs Disk) by Node",
+      "description": "Shared buffer cache hits vs physical disk reads per node",
+      "queries": [
+        {
+          "query": "sum by (source, host_name) (rate(postgresql_blocks_read{host_name=~\"$host_name\"}[5m]))",
+          "legend": "{source} ({host_name})"
+        }
+      ]
+    }
+  ]
+}

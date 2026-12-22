@@ -1,0 +1,118 @@
+{{- if .Values.observability.provisioner.enabled }}
+{{- $prov := .Values.observability.provisioner }}
+{{- $o2 := .Values.observability.openobserve }}
+{{- $o2Endpoint := $prov.openobserveEndpoint | default (printf "http://%s-openobserve:%d" .Release.Name (int $o2.servicePort)) }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .Release.Name }}-obs-provisioner
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    integrena.io/bulkhead: observability
+automountServiceAccountToken: false
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  {{- if $prov.useArgoPostSyncHook }}
+  name: {{ .Release.Name }}-obs-provisioner
+  {{- else }}
+  name: {{ .Release.Name }}-obs-provisioner-{{ .Release.Revision }}
+  {{- end }}
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    app.kubernetes.io/name: integrena-obs-provisioner
+    integrena.io/bulkhead: observability
+  annotations:
+    {{- if $prov.useArgoPostSyncHook }}
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    {{- else }}
+    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook-delete-policy": before-hook-creation
+    {{- end }}
+spec:
+  backoffLimit: {{ $prov.backoffLimit }}
+  activeDeadlineSeconds: {{ $prov.activeDeadlineSeconds }}
+  ttlSecondsAfterFinished: {{ $prov.ttlSecondsAfterFinished }}
+  template:
+    metadata:
+      labels:
+        {{- include "integrena-cell.labels" . | nindent 8 }}
+        app.kubernetes.io/name: integrena-obs-provisioner
+        integrena.io/bulkhead: observability
+    spec:
+      restartPolicy: OnFailure
+      serviceAccountName: {{ .Release.Name }}-obs-provisioner
+      automountServiceAccountToken: false
+      {{- include "integrena-cell.imagePullSecrets" . | nindent 6 }}
+      securityContext:
+        {{- include "integrena-cell.podSecurityContext" . | nindent 8 }}
+      containers:
+        - name: obs-provisioner
+          image: {{ include "integrena-cell.image" (dict "registry" .Values.global.imageRegistry "airgapMirror" .Values.global.airgapMirrorRegistry "image" $prov.image) | quote }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          command:
+            {{- toYaml $prov.command | nindent 12 }}
+          env:
+            - name: OPENOBSERVE_URL
+              value: {{ $o2Endpoint | quote }}
+            - name: OPENOBSERVE_ORG
+              value: {{ $prov.org | quote }}
+            {{- if $prov.alertWebhookUrl }}
+            - name: OPENOBSERVE_ALERT_WEBHOOK_URL
+              value: {{ $prov.alertWebhookUrl | quote }}
+            {{- end }}
+            - name: ZO_ROOT_USER_EMAIL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $o2.secretName | quote }}
+                  key: root_user_email
+            - name: ZO_ROOT_USER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $o2.secretName | quote }}
+                  key: root_user_password
+          resources:
+            {{- toYaml $prov.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          securityContext:
+            {{- include "integrena-cell.containerSecurityContext" . | nindent 12 }}
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 16Mi
+{{- if .Values.security.enableNetworkPolicies }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-bulkhead-obs-provisioner
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    integrena.io/bulkhead: observability
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: integrena-obs-provisioner
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: integrena-openobserve
+              app.kubernetes.io/instance: {{ .Release.Name }}
+        - namespaceSelector:
+            matchLabels:
+              {{- toYaml .Values.security.observabilityNamespaceSelector | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: {{ $o2.servicePort }}
+        - protocol: TCP
+          port: 443
+{{- end }}
+{{- end }}

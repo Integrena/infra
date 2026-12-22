@@ -42,6 +42,7 @@ jobs:
           helm lint --strict charts/integrena-cell -f charts/integrena-cell/ci/dev-values.yaml
           helm lint --strict charts/integrena-cell -f charts/integrena-cell/ci/prod-values.yaml
           helm lint --strict charts/integrena-cell -f charts/integrena-cell/ci/onprem-values.yaml
+          helm lint --strict charts/integrena-cell -f charts/integrena-cell/ci/observability-values.yaml
 
       - name: Run Helm unit tests (PSS, Bulkheads, ESO, PreSync, KEDA)
         run: helm unittest --strict charts/integrena-cell
@@ -53,10 +54,11 @@ jobs:
           helm template dev-cell charts/integrena-cell -f charts/integrena-cell/ci/dev-values.yaml > /tmp/rendered/dev.yaml
           helm template prod-cell charts/integrena-cell -f charts/integrena-cell/ci/prod-values.yaml > /tmp/rendered/prod.yaml
           helm template onprem-cell charts/integrena-cell -f charts/integrena-cell/ci/onprem-values.yaml > /tmp/rendered/onprem.yaml
+          helm template obs-cell charts/integrena-cell -f charts/integrena-cell/ci/observability-values.yaml > /tmp/rendered/observability.yaml
           kubeconform -strict -summary \
             -schema-location default \
             -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
-            /tmp/rendered/default.yaml /tmp/rendered/dev.yaml /tmp/rendered/prod.yaml /tmp/rendered/onprem.yaml
+            /tmp/rendered/default.yaml /tmp/rendered/dev.yaml /tmp/rendered/prod.yaml /tmp/rendered/onprem.yaml /tmp/rendered/observability.yaml
 
       - name: Trivy Kubernetes Security & Misconfiguration Scan
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
