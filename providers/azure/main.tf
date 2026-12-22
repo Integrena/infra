@@ -333,6 +333,14 @@ locals {
       partition_count   = 4
       message_retention = 30
     }
+    "energy.hes.command_responses" = {
+      partition_count   = 8
+      message_retention = 7
+    }
+    "energy.hes.command_responses.dlq" = {
+      partition_count   = 4
+      message_retention = 30
+    }
   }
 }
 

@@ -139,16 +139,30 @@ def test_canonical_kafka_topics_declared_across_providers() -> None:
         "energy.outages.realtime.dlq",
         "energy.commands.inbound",
         "energy.commands.inbound.dlq",
+        "energy.hes.command_responses",
+        "energy.hes.command_responses.dlq",
     )
     azure_hcl = load_hcl_dir(PROVIDERS_DIR / "azure")
     oci_hcl = load_hcl_dir(PROVIDERS_DIR / "oci")
-    strimzi_yaml = (PROVIDERS_DIR / "onprem" / "manifests" / "kafka-cluster.yaml").read_text(
-        encoding="utf-8"
+    strimzi_docs = list(
+        yaml.safe_load_all(
+            (PROVIDERS_DIR / "onprem" / "manifests" / "kafka-cluster.yaml").read_text(
+                encoding="utf-8"
+            )
+        )
     )
+    strimzi_topics = {
+        doc["metadata"]["name"]
+        for doc in strimzi_docs
+        if isinstance(doc, dict)
+        and doc.get("kind") == "KafkaTopic"
+        and isinstance(doc.get("metadata"), dict)
+        and isinstance(doc["metadata"].get("name"), str)
+    }
     for topic in expected_topics:
-        assert topic in azure_hcl, f"Azure provider missing topic: {topic}"
-        assert topic in oci_hcl, f"OCI provider missing topic: {topic}"
-        assert topic in strimzi_yaml, f"On-prem Strimzi manifest missing topic: {topic}"
+        assert f'"{topic}"' in azure_hcl, f"Azure provider missing topic: {topic}"
+        assert f'"{topic}"' in oci_hcl, f"OCI provider missing topic: {topic}"
+        assert topic in strimzi_topics, f"On-prem Strimzi manifest missing topic: {topic}"
 
 
 def test_onprem_reference_cr_manifests_match_outputs() -> None:
