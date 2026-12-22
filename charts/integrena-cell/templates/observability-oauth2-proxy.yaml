@@ -1,0 +1,237 @@
+{{- if .Values.observability.oauth2Proxy.enabled }}
+{{- $proxy := .Values.observability.oauth2Proxy }}
+{{- $o2Port := int .Values.observability.openobserve.servicePort }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .Release.Name }}-obs-oauth2-proxy
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    integrena.io/bulkhead: observability
+automountServiceAccountToken: false
+{{- if .Values.externalSecrets.enabled }}
+---
+apiVersion: external-secrets.io/v1beta1
+kind: ExternalSecret
+metadata:
+  name: {{ $proxy.secretName }}
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    integrena.io/secret-scope: observability
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  refreshInterval: {{ .Values.externalSecrets.refreshInterval | quote }}
+  secretStoreRef:
+    kind: {{ .Values.externalSecrets.secretStoreRef.kind }}
+    name: {{ .Values.externalSecrets.secretStoreRef.name }}
+  target:
+    name: {{ $proxy.secretName }}
+    creationPolicy: Owner
+  data:
+    - secretKey: client_secret
+      remoteRef:
+        key: {{ $proxy.remoteKeys.clientSecret | quote }}
+    - secretKey: cookie_secret
+      remoteRef:
+        key: {{ $proxy.remoteKeys.cookieSecret | quote }}
+{{- end }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-obs-oauth2-proxy
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    app.kubernetes.io/name: integrena-obs-oauth2-proxy
+    integrena.io/bulkhead: observability
+spec:
+  replicas: {{ $proxy.replicaCount }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: integrena-obs-oauth2-proxy
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        {{- include "integrena-cell.labels" . | nindent 8 }}
+        app.kubernetes.io/name: integrena-obs-oauth2-proxy
+        integrena.io/bulkhead: observability
+    spec:
+      serviceAccountName: {{ .Release.Name }}-obs-oauth2-proxy
+      automountServiceAccountToken: false
+      {{- include "integrena-cell.imagePullSecrets" . | nindent 6 }}
+      securityContext:
+        {{- include "integrena-cell.podSecurityContext" . | nindent 8 }}
+      {{- include "integrena-cell.topologySpread" (dict "name" "integrena-obs-oauth2-proxy" "instance" .Release.Name) | nindent 6 }}
+      containers:
+        - name: oauth2-proxy
+          image: {{ include "integrena-cell.image" (dict "registry" .Values.global.imageRegistry "airgapMirror" .Values.global.airgapMirrorRegistry "image" $proxy.image) | quote }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          securityContext:
+            {{- include "integrena-cell.containerSecurityContext" . | nindent 12 }}
+          args:
+            - "--provider=oidc"
+            - "--oidc-issuer-url={{ .Values.endpoints.oidcIssuerUrl }}"
+            - "--oidc-groups-claim={{ $proxy.oidcGroupsClaim }}"
+            - "--client-id={{ $proxy.clientId }}"
+            - "--allowed-group={{ $proxy.allowedGroup }}"
+            - "--email-domain=*"
+            - "--http-address=0.0.0.0:4180"
+            - "--upstream=http://{{ .Release.Name }}-openobserve:{{ $o2Port }}"
+            - "--reverse-proxy=true"
+            - "--cookie-secure=true"
+            - "--cookie-httponly=true"
+            - "--cookie-samesite=lax"
+            - "--skip-provider-button=true"
+            - "--set-xauthrequest=true"
+          ports:
+            - name: http
+              containerPort: 4180
+              protocol: TCP
+          env:
+            - name: OAUTH2_PROXY_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $proxy.secretName | quote }}
+                  key: client_secret
+            - name: OAUTH2_PROXY_COOKIE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $proxy.secretName | quote }}
+                  key: cookie_secret
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /ping
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          resources:
+            {{- toYaml $proxy.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-obs-oauth2-proxy
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    app.kubernetes.io/name: integrena-obs-oauth2-proxy
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: integrena-obs-oauth2-proxy
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  ports:
+    - name: http
+      port: 4180
+      targetPort: http
+      protocol: TCP
+{{- if gt (int ($proxy.minAvailable | default 0)) 0 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ .Release.Name }}-obs-oauth2-proxy
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+spec:
+  minAvailable: {{ $proxy.minAvailable }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: integrena-obs-oauth2-proxy
+      app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end }}
+{{- if $proxy.ingress.enabled }}
+{{- $tlsSecret := required "observability.oauth2Proxy.ingress.tlsSecretName is required when ingress.enabled=true (TLS-only observability law)" $proxy.ingress.tlsSecretName }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ .Release.Name }}-observability
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    integrena.io/bulkhead: observability
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+    {{- with $proxy.ingress.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  {{- if $proxy.ingress.className }}
+  ingressClassName: {{ $proxy.ingress.className | quote }}
+  {{- end }}
+  tls:
+    - hosts:
+        - {{ $proxy.ingress.host | quote }}
+      secretName: {{ $tlsSecret | quote }}
+  rules:
+    - host: {{ $proxy.ingress.host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Release.Name }}-obs-oauth2-proxy
+                port:
+                  number: 4180
+{{- end }}
+{{- if .Values.security.enableNetworkPolicies }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-bulkhead-obs-oauth2-proxy
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    integrena.io/bulkhead: observability
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: integrena-obs-oauth2-proxy
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              {{- toYaml .Values.security.ingressNamespaceSelector | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: 4180
+  egress:
+    - to:
+        {{- range .Values.security.oidcEgressCidrs }}
+        - ipBlock:
+            cidr: {{ . | quote }}
+        {{- end }}
+      ports:
+        - protocol: TCP
+          port: 443
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              {{- toYaml .Values.security.platformNamespaceSelector | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: 443
+        - protocol: TCP
+          port: 8080
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: integrena-openobserve
+              app.kubernetes.io/instance: {{ .Release.Name }}
+      ports:
+        - protocol: TCP
+          port: {{ $o2Port }}
+{{- end }}
+{{- end }}

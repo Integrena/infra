@@ -1,0 +1,96 @@
+{
+  "destinationName": "integrena-devops-webhook",
+  "alerts": [
+    {
+      "name": "IntegrenaInfraNodeDown",
+      "component": "infrastructure",
+      "severity": "critical",
+      "streamName": "up",
+      "promql": "min(up)",
+      "operator": "<",
+      "threshold": 1,
+      "periodMinutes": 2,
+      "silenceMinutes": 10,
+      "description": "One or more scraped infrastructure nodes (ClickHouse, Redpanda, Temporal, Polaris, Keycloak) is unreachable.",
+      "remediationHint": "Check pod/container status in OpenObserve Infra > Kubernetes or docker ps and inspect node logs."
+    },
+    {
+      "name": "IntegrenaHttpProbeFailed",
+      "component": "storage-ingress",
+      "severity": "critical",
+      "streamName": "httpcheck_status",
+      "promql": "min(httpcheck_status{http_status_class=\"2xx\"})",
+      "operator": "<",
+      "threshold": 1,
+      "periodMinutes": 2,
+      "silenceMinutes": 10,
+      "description": "One or more HTTP health probes (ClickHouse, RustFS, Polaris, SFTPGo, Keycloak) failed.",
+      "remediationHint": "Open the Overview tab HTTP Health Probes chart to identify the failing http_url and inspect its container logs."
+    },
+    {
+      "name": "IntegrenaKafkaConsumerLagHigh",
+      "component": "kafka",
+      "severity": "warning",
+      "streamName": "kafka_consumer_group_lag",
+      "promql": "sum(kafka_consumer_group_lag)",
+      "operator": ">",
+      "threshold": 500,
+      "periodMinutes": 5,
+      "silenceMinutes": 10,
+      "description": "Kafka consumer group lag exceeded 500 messages across Integrena stream workers.",
+      "remediationHint": "Inspect Kafka & Redpanda tab Consumer Group Lag by Topic and verify stream worker pod replicas/KEDA scaling."
+    },
+    {
+      "name": "IntegrenaKafkaDlqDepthNonZero",
+      "component": "kafka",
+      "severity": "warning",
+      "streamName": "kafka_partition_current_offset",
+      "promql": "sum(kafka_partition_current_offset{topic=~\".*\\\\.dlq\"})",
+      "operator": ">",
+      "threshold": 0,
+      "periodMinutes": 5,
+      "silenceMinutes": 30,
+      "description": "Dead-letter queue (.dlq) topic offset increased, indicating rejected or poison stream payloads.",
+      "remediationHint": "Inspect the affected .dlq topic payload and worker stream error logs in OpenObserve before replaying."
+    },
+    {
+      "name": "IntegrenaPostgresConnectionSaturation",
+      "component": "postgresql",
+      "severity": "warning",
+      "streamName": "postgresql_backends",
+      "promql": "100 * sum(postgresql_backends) / clamp_min(max(postgresql_connection_max), 1)",
+      "operator": ">",
+      "threshold": 80,
+      "periodMinutes": 5,
+      "silenceMinutes": 15,
+      "description": "PostgreSQL active backend connections exceeded 80% of max_connections.",
+      "remediationHint": "Inspect OpenObserve Infra > Database for long-running queries or idle-in-transaction connections."
+    },
+    {
+      "name": "IntegrenaClickHousePartsHigh",
+      "component": "clickhouse",
+      "severity": "warning",
+      "streamName": "clickhouseasyncmetrics_maxpartcountforpartition",
+      "promql": "max(clickhouseasyncmetrics_maxpartcountforpartition)",
+      "operator": ">",
+      "threshold": 200,
+      "periodMinutes": 10,
+      "silenceMinutes": 30,
+      "description": "ClickHouse MergeTree part count per partition exceeded 200 (approaching too-many-parts rejection).",
+      "remediationHint": "Inspect ClickHouse tab Background Merges & Parts by Node and verify batch insert sizing (250K-row batches)."
+    },
+    {
+      "name": "IntegrenaApiServerErrorRate",
+      "component": "api",
+      "severity": "critical",
+      "streamName": "integrena_http_requests_total",
+      "promql": "sum(rate(integrena_http_requests_total{status_code=~\"5..\"}[5m]))",
+      "operator": ">",
+      "threshold": 0,
+      "periodMinutes": 2,
+      "silenceMinutes": 10,
+      "description": "Integrena Operations API returned HTTP 5xx server errors.",
+      "remediationHint": "Filter OpenObserve Traces and Logs by status_code >= 500 or X-Trace-Id to isolate the failing route."
+    }
+  ]
+}

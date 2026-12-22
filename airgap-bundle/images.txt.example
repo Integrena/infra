@@ -13,3 +13,9 @@ ghcr.io/integrena/integrena-runtime:0.2.0 integrena-runtime:0.2.0
 # Optional third-party cell components
 docker.io/drakkan/sftpgo:v2.6.6-alpine drakkan/sftpgo:v2.6.6-alpine
 docker.io/apache/polaris:0.9.0-incubating apache/polaris:0.9.0-incubating
+
+# Optional Enterprise Observability Stack (OpenObserve HA + OTel Collector + OAuth2 Proxy + Provisioner)
+docker.io/openobserve/openobserve:v1.2.0 openobserve/openobserve:v1.2.0
+docker.io/otel/opentelemetry-collector-contrib:0.140.0 otel/opentelemetry-collector-contrib:0.140.0
+quay.io/oauth2-proxy/oauth2-proxy:v7.8.1 oauth2-proxy/oauth2-proxy:v7.8.1
+ghcr.io/integrena/integrena-observability-provisioner:0.2.0 integrena-observability-provisioner:0.2.0

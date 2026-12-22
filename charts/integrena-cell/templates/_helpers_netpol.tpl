@@ -67,9 +67,17 @@ Every rule explicitly specifies a `to:` peer block (never peerless `- ports:`).
     - namespaceSelector:
         matchLabels:
           {{- toYaml .Values.security.observabilityNamespaceSelector | nindent 10 }}
+    {{- if .Values.observability.otelCollector.enabled }}
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: integrena-otel-collector
+          app.kubernetes.io/instance: {{ .Release.Name }}
+    {{- end }}
   ports:
     - protocol: TCP
       port: 4317
+    - protocol: TCP
+      port: 4318
 {{- end -}}
 
 {{- define "integrena-cell.netpol.egress.polaris" -}}

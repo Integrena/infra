@@ -1,0 +1,321 @@
+{{- if .Values.observability.otelCollector.enabled }}
+{{- $otel := .Values.observability.otelCollector }}
+{{- $o2Endpoint := $otel.openobserveEndpoint | default (printf "http://%s-openobserve:%d/api/default" .Release.Name (int .Values.observability.openobserve.servicePort)) }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .Release.Name }}-otel-collector
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    integrena.io/bulkhead: observability
+automountServiceAccountToken: true
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ .Release.Name }}-otel-collector-readonly
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+rules:
+  # Strictly read-only K8s metadata, node stats, and events (ZERO secrets, ZERO nodes/proxy, ZERO writes).
+  - apiGroups: [""]
+    resources: ["events", "namespaces", "nodes", "nodes/stats", "pods", "persistentvolumeclaims", "services"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["events.k8s.io"]
+    resources: ["events"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["daemonsets", "deployments", "replicasets", "statefulsets"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["batch"]
+    resources: ["cronjobs", "jobs"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["autoscaling"]
+    resources: ["horizontalpodautoscalers"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ .Release.Name }}-otel-collector-readonly
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ .Release.Name }}-otel-collector-readonly
+subjects:
+  - kind: ServiceAccount
+    name: {{ .Release.Name }}-otel-collector
+    namespace: {{ .Release.Namespace }}
+{{- if .Values.externalSecrets.enabled }}
+---
+apiVersion: external-secrets.io/v1beta1
+kind: ExternalSecret
+metadata:
+  name: {{ $otel.basicAuthSecretName }}
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    integrena.io/secret-scope: observability
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  refreshInterval: {{ .Values.externalSecrets.refreshInterval | quote }}
+  secretStoreRef:
+    kind: {{ .Values.externalSecrets.secretStoreRef.kind }}
+    name: {{ .Values.externalSecrets.secretStoreRef.name }}
+  target:
+    name: {{ $otel.basicAuthSecretName }}
+    creationPolicy: Owner
+  data:
+    - secretKey: basic_auth
+      remoteRef:
+        key: {{ $otel.basicAuthRemoteKey | quote }}
+{{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-otel-collector-config
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+data:
+  config.yaml: |
+    extensions:
+      health_check:
+        endpoint: 0.0.0.0:13133
+
+    receivers:
+      otlp:
+        protocols:
+          grpc:
+            endpoint: 0.0.0.0:4317
+          http:
+            endpoint: 0.0.0.0:4318
+      {{- if $otel.enableKubernetesMetrics }}
+      k8s_cluster:
+        collection_interval: 30s
+      k8sobjects:
+        objects:
+          - name: events
+            mode: watch
+            group: events.k8s.io
+      {{- end }}
+
+    processors:
+      memory_limiter:
+        check_interval: 1s
+        limit_mib: 384
+        spike_limit_mib: 96
+      k8sattributes:
+        auth_type: serviceAccount
+        passthrough: false
+        extract:
+          metadata:
+            - k8s.pod.name
+            - k8s.pod.uid
+            - k8s.deployment.name
+            - k8s.namespace.name
+            - k8s.node.name
+      resource/cell:
+        attributes:
+          - key: integrena.utility_id
+            value: {{ .Values.global.utilityId | quote }}
+            action: upsert
+          - key: deployment.environment
+            value: {{ .Values.global.env | quote }}
+            action: upsert
+      batch:
+        timeout: 2s
+        send_batch_size: 1024
+
+    exporters:
+      otlphttp/openobserve:
+        endpoint: {{ $o2Endpoint | quote }}
+        headers:
+          Authorization: "Basic ${env:OPENOBSERVE_BASIC_AUTH}"
+          organization: "default"
+          stream-name: "default"
+      otlphttp/openobserve_k8s_events:
+        endpoint: {{ $o2Endpoint | quote }}
+        headers:
+          Authorization: "Basic ${env:OPENOBSERVE_BASIC_AUTH}"
+          organization: "default"
+          stream-name: "k8s_events"
+
+    service:
+      extensions: [health_check]
+      pipelines:
+        traces:
+          receivers: [otlp]
+          processors: [memory_limiter, k8sattributes, resource/cell, batch]
+          exporters: [otlphttp/openobserve]
+        metrics:
+          receivers: [otlp{{- if $otel.enableKubernetesMetrics }}, k8s_cluster{{- end }}]
+          processors: [memory_limiter, k8sattributes, resource/cell, batch]
+          exporters: [otlphttp/openobserve]
+        logs:
+          receivers: [otlp]
+          processors: [memory_limiter, k8sattributes, resource/cell, batch]
+          exporters: [otlphttp/openobserve]
+        {{- if $otel.enableKubernetesMetrics }}
+        logs/k8s_events:
+          receivers: [k8sobjects]
+          processors: [memory_limiter, resource/cell, batch]
+          exporters: [otlphttp/openobserve_k8s_events]
+        {{- end }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-otel-collector
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    app.kubernetes.io/name: integrena-otel-collector
+    integrena.io/bulkhead: observability
+spec:
+  replicas: {{ $otel.replicaCount }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: integrena-otel-collector
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        {{- include "integrena-cell.labels" . | nindent 8 }}
+        app.kubernetes.io/name: integrena-otel-collector
+        integrena.io/bulkhead: observability
+    spec:
+      serviceAccountName: {{ .Release.Name }}-otel-collector
+      {{- include "integrena-cell.imagePullSecrets" . | nindent 6 }}
+      securityContext:
+        {{- include "integrena-cell.podSecurityContext" . | nindent 8 }}
+      {{- include "integrena-cell.topologySpread" (dict "name" "integrena-otel-collector" "instance" .Release.Name) | nindent 6 }}
+      containers:
+        - name: otel-collector
+          image: {{ include "integrena-cell.image" (dict "registry" .Values.global.imageRegistry "airgapMirror" .Values.global.airgapMirrorRegistry "image" $otel.image) | quote }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          args: ["--config=/etc/otelcol-contrib/config.yaml"]
+          securityContext:
+            {{- include "integrena-cell.containerSecurityContext" . | nindent 12 }}
+          ports:
+            - name: otlp-grpc
+              containerPort: 4317
+              protocol: TCP
+            - name: otlp-http
+              containerPort: 4318
+              protocol: TCP
+            - name: health
+              containerPort: 13133
+              protocol: TCP
+          env:
+            - name: OPENOBSERVE_BASIC_AUTH
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $otel.basicAuthSecretName | quote }}
+                  key: basic_auth
+          readinessProbe:
+            httpGet:
+              path: /
+              port: health
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: health
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          resources:
+            {{- toYaml $otel.resources | nindent 12 }}
+          volumeMounts:
+            - name: otel-config
+              mountPath: /etc/otelcol-contrib
+              readOnly: true
+      volumes:
+        - name: otel-config
+          configMap:
+            name: {{ .Release.Name }}-otel-collector-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-otel-collector
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    app.kubernetes.io/name: integrena-otel-collector
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: integrena-otel-collector
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  ports:
+    - name: otlp-grpc
+      port: 4317
+      targetPort: otlp-grpc
+      protocol: TCP
+    - name: otlp-http
+      port: 4318
+      targetPort: otlp-http
+      protocol: TCP
+{{- if gt (int ($otel.minAvailable | default 0)) 0 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ .Release.Name }}-otel-collector
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+spec:
+  minAvailable: {{ $otel.minAvailable }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: integrena-otel-collector
+      app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end }}
+{{- if .Values.security.enableNetworkPolicies }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-bulkhead-otel-collector
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    integrena.io/bulkhead: observability
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: integrena-otel-collector
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ .Release.Name }}
+      ports:
+        - protocol: TCP
+          port: 4317
+        - protocol: TCP
+          port: 4318
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: integrena-openobserve
+              app.kubernetes.io/instance: {{ .Release.Name }}
+        - namespaceSelector:
+            matchLabels:
+              {{- toYaml .Values.security.observabilityNamespaceSelector | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.observability.openobserve.servicePort }}
+        - protocol: TCP
+          port: {{ .Values.observability.openobserve.grpcPort }}
+        - protocol: TCP
+          port: 443
+    {{- include "integrena-cell.netpol.egress.cidrs" (dict "cidrs" $otel.kubernetesApiEgressCidrs "ports" (list 443 6443)) | nindent 4 }}
+{{- end }}
+{{- end }}

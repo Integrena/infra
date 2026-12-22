@@ -10,7 +10,10 @@ import yaml
 from _contract_helpers import CHART_DIR, deep_merge, load_base_values, load_schema
 
 
-@pytest.mark.parametrize("profile_name", ["dev-values.yaml", "prod-values.yaml", "onprem-values.yaml"])
+@pytest.mark.parametrize(
+    "profile_name",
+    ["dev-values.yaml", "prod-values.yaml", "onprem-values.yaml", "observability-values.yaml"],
+)
 def test_helm_values_profiles_conform_to_strict_json_schema(profile_name: str) -> None:
     schema = load_schema()
     base = load_base_values()
@@ -147,7 +150,10 @@ def test_chart_templates_use_instance_id_env_var() -> None:
     assert "INTEGRENA_UTILITY_ID" not in migrator_tpl
 
 
-@pytest.mark.parametrize("profile_name", ["dev-values.yaml", "prod-values.yaml", "onprem-values.yaml"])
+@pytest.mark.parametrize(
+    "profile_name",
+    ["dev-values.yaml", "prod-values.yaml", "onprem-values.yaml", "observability-values.yaml"],
+)
 def test_helm_profiles_enforce_autoscaling_pdb_bounds(profile_name: str) -> None:
     base = load_base_values()
     override: object = yaml.safe_load((CHART_DIR / "ci" / profile_name).read_text(encoding="utf-8"))

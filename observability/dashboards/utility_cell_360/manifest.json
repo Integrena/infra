@@ -1,0 +1,24 @@
+{
+  "title": "Integrena Utility Cell — 360° Infrastructure",
+  "description": "Multi-node 360-degree infrastructure observability across Kafka/Redpanda, PostgreSQL, ClickHouse, Temporal, Storage/Polaris/SFTPGo, Keycloak, and Operations API. Use the top-bar Node, Host, and Topic filters to drill down.",
+  "variables": [
+    {
+      "name": "service_instance_id",
+      "label": "Node / Instance",
+      "stream": "up",
+      "field": "service_instance_id"
+    },
+    {
+      "name": "host_name",
+      "label": "Host",
+      "stream": "system_memory_usage",
+      "field": "host_name"
+    },
+    {
+      "name": "topic",
+      "label": "Kafka Topic",
+      "stream": "kafka_topic_partitions",
+      "field": "topic"
+    }
+  ]
+}

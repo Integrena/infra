@@ -1,0 +1,67 @@
+{
+  "tabId": "storage",
+  "name": "Storage & Ingress",
+  "panels": [
+    {
+      "id": "st_rustfs_up",
+      "type": "metric",
+      "span": "third",
+      "unit": "numbers",
+      "title": "RustFS Object Store (1 = UP)",
+      "description": "S3-compatible Bronze/Silver object storage health",
+      "queries": [
+        { "query": "max(httpcheck_status{http_url=\"http://rustfs:9000/health\",http_status_class=\"2xx\"})" }
+      ]
+    },
+    {
+      "id": "st_polaris_up",
+      "type": "metric",
+      "span": "third",
+      "unit": "numbers",
+      "title": "Apache Polaris Catalog (1 = UP)",
+      "description": "Apache Iceberg REST catalog management health",
+      "queries": [
+        { "query": "max(httpcheck_status{http_url=\"http://polaris:8182/q/health\",http_status_class=\"2xx\"})" }
+      ]
+    },
+    {
+      "id": "st_sftpgo_up",
+      "type": "metric",
+      "span": "third",
+      "unit": "numbers",
+      "title": "SFTPGo File Ingress (1 = UP)",
+      "description": "SFTP / MDMS batch drop endpoint health",
+      "queries": [
+        { "query": "max(httpcheck_status{http_url=\"http://sftpgo:8080/healthz\",http_status_class=\"2xx\"})" }
+      ]
+    },
+    {
+      "id": "st_probe_latency",
+      "type": "line",
+      "span": "half",
+      "unit": "milliseconds",
+      "title": "Storage & Ingress Probe Latency (ms)",
+      "description": "Health probe latency for RustFS, Polaris, and SFTPGo",
+      "queries": [
+        {
+          "query": "httpcheck_duration{http_url=~\"http://(rustfs|polaris|sftpgo).*\",host_name=~\"$host_name\"}",
+          "legend": "{http_url}"
+        }
+      ]
+    },
+    {
+      "id": "st_polaris_jvm",
+      "type": "line",
+      "span": "half",
+      "unit": "bytes",
+      "title": "Apache Polaris JVM Memory Used by Node & Area",
+      "description": "Heap & non-heap memory usage per Polaris Iceberg Catalog node",
+      "queries": [
+        {
+          "query": "sum by (area, service_instance_id) (jvm_memory_used_bytes{service_name=\"polaris\",service_instance_id=~\"$service_instance_id\"})",
+          "legend": "{area} ({service_instance_id})"
+        }
+      ]
+    }
+  ]
+}
