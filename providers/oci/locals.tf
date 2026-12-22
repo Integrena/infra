@@ -30,6 +30,14 @@ locals {
       partitions         = 4
       retention_in_hours = 168
     }
+    "energy.hes.command_responses" = {
+      partitions         = 8
+      retention_in_hours = 168
+    }
+    "energy.hes.command_responses.dlq" = {
+      partitions         = 4
+      retention_in_hours = 168
+    }
   }
 }
 
