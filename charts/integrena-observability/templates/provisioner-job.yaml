@@ -1,13 +1,16 @@
-{{- if .Values.observability.provisioner.enabled }}
-{{- $prov := .Values.observability.provisioner }}
-{{- $o2 := .Values.observability.openobserve }}
+{{- if .Values.provisioner.enabled }}
+{{- $prov := .Values.provisioner }}
+{{- $o2 := .Values.openobserve }}
+{{- if and (not $o2.enabled) (not $prov.openobserveEndpoint) }}
+{{- fail "provisioner.openobserveEndpoint is required when openobserve.enabled=false" }}
+{{- end }}
 {{- $o2Endpoint := $prov.openobserveEndpoint | default (printf "http://%s-openobserve:%d" .Release.Name (int $o2.servicePort)) }}
 apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: {{ .Release.Name }}-obs-provisioner
   labels:
-    {{- include "integrena-cell.labels" . | nindent 4 }}
+    {{- include "integrena-observability.labels" . | nindent 4 }}
     integrena.io/bulkhead: observability
 automountServiceAccountToken: false
 ---
@@ -20,7 +23,7 @@ metadata:
   name: {{ .Release.Name }}-obs-provisioner-{{ .Release.Revision }}
   {{- end }}
   labels:
-    {{- include "integrena-cell.labels" . | nindent 4 }}
+    {{- include "integrena-observability.labels" . | nindent 4 }}
     app.kubernetes.io/name: integrena-obs-provisioner
     integrena.io/bulkhead: observability
   annotations:
@@ -38,19 +41,19 @@ spec:
   template:
     metadata:
       labels:
-        {{- include "integrena-cell.labels" . | nindent 8 }}
+        {{- include "integrena-observability.labels" . | nindent 8 }}
         app.kubernetes.io/name: integrena-obs-provisioner
         integrena.io/bulkhead: observability
     spec:
       restartPolicy: OnFailure
       serviceAccountName: {{ .Release.Name }}-obs-provisioner
       automountServiceAccountToken: false
-      {{- include "integrena-cell.imagePullSecrets" . | nindent 6 }}
+      {{- include "integrena-observability.imagePullSecrets" . | nindent 6 }}
       securityContext:
-        {{- include "integrena-cell.podSecurityContext" . | nindent 8 }}
+        {{- include "integrena-observability.podSecurityContext" . | nindent 8 }}
       containers:
         - name: obs-provisioner
-          image: {{ include "integrena-cell.image" (dict "registry" .Values.global.imageRegistry "airgapMirror" .Values.global.airgapMirrorRegistry "image" $prov.image) | quote }}
+          image: {{ include "integrena-observability.image" (dict "registry" .Values.global.imageRegistry "airgapMirror" .Values.global.airgapMirrorRegistry "image" $prov.image) | quote }}
           imagePullPolicy: {{ .Values.global.imagePullPolicy }}
           command:
             {{- toYaml $prov.command | nindent 12 }}
@@ -79,7 +82,7 @@ spec:
             - name: tmp
               mountPath: /tmp
           securityContext:
-            {{- include "integrena-cell.containerSecurityContext" . | nindent 12 }}
+            {{- include "integrena-observability.containerSecurityContext" . | nindent 12 }}
       volumes:
         - name: tmp
           emptyDir:
@@ -91,7 +94,7 @@ kind: NetworkPolicy
 metadata:
   name: {{ .Release.Name }}-bulkhead-obs-provisioner
   labels:
-    {{- include "integrena-cell.labels" . | nindent 4 }}
+    {{- include "integrena-observability.labels" . | nindent 4 }}
     integrena.io/bulkhead: observability
 spec:
   podSelector:
@@ -106,9 +109,10 @@ spec:
             matchLabels:
               app.kubernetes.io/name: integrena-openobserve
               app.kubernetes.io/instance: {{ .Release.Name }}
-        - namespaceSelector:
-            matchLabels:
-              {{- toYaml .Values.security.observabilityNamespaceSelector | nindent 14 }}
+        {{- range $prov.openobserveEgressCidrs }}
+        - ipBlock:
+            cidr: {{ . | quote }}
+        {{- end }}
       ports:
         - protocol: TCP
           port: {{ $o2.servicePort }}

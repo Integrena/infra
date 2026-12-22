@@ -36,16 +36,21 @@ jobs:
           echo "95f14e87aa28c09d5941f11bd024c1d02fdc0303ccaa23f61cef67bc92619d73  /tmp/kubeconform.tar.gz" | sha256sum -c -
           tar -xz -C /usr/local/bin -f /tmp/kubeconform.tar.gz kubeconform
 
-      - name: Strict lint integrena-cell Helm chart across all profiles
+      - name: Strict lint integrena-cell and integrena-observability Helm charts across all profiles
         run: |
           helm lint --strict charts/integrena-cell
           helm lint --strict charts/integrena-cell -f charts/integrena-cell/ci/dev-values.yaml
           helm lint --strict charts/integrena-cell -f charts/integrena-cell/ci/prod-values.yaml
           helm lint --strict charts/integrena-cell -f charts/integrena-cell/ci/onprem-values.yaml
-          helm lint --strict charts/integrena-cell -f charts/integrena-cell/ci/observability-values.yaml
+          helm lint --strict charts/integrena-observability
+          helm lint --strict charts/integrena-observability -f charts/integrena-observability/ci/agent-values.yaml
+          helm lint --strict charts/integrena-observability -f charts/integrena-observability/ci/central-values.yaml
+          helm lint --strict charts/integrena-observability -f charts/integrena-observability/ci/standalone-values.yaml
 
-      - name: Run Helm unit tests (PSS, Bulkheads, ESO, PreSync, KEDA)
-        run: helm unittest --strict charts/integrena-cell
+      - name: Run Helm unit tests (PSS, Bulkheads, ESO, PreSync, KEDA, Observability)
+        run: |
+          helm unittest --strict charts/integrena-cell
+          helm unittest --strict charts/integrena-observability
 
       - name: Render and validate Kubernetes + CRD manifests with kubeconform
         run: |
@@ -54,11 +59,14 @@ jobs:
           helm template dev-cell charts/integrena-cell -f charts/integrena-cell/ci/dev-values.yaml > /tmp/rendered/dev.yaml
           helm template prod-cell charts/integrena-cell -f charts/integrena-cell/ci/prod-values.yaml > /tmp/rendered/prod.yaml
           helm template onprem-cell charts/integrena-cell -f charts/integrena-cell/ci/onprem-values.yaml > /tmp/rendered/onprem.yaml
-          helm template obs-cell charts/integrena-cell -f charts/integrena-cell/ci/observability-values.yaml > /tmp/rendered/observability.yaml
+          helm template obs-agent charts/integrena-observability -f charts/integrena-observability/ci/agent-values.yaml > /tmp/rendered/obs-agent.yaml
+          helm template obs-central charts/integrena-observability -f charts/integrena-observability/ci/central-values.yaml > /tmp/rendered/obs-central.yaml
+          helm template obs-standalone charts/integrena-observability -f charts/integrena-observability/ci/standalone-values.yaml > /tmp/rendered/obs-standalone.yaml
           kubeconform -strict -summary \
             -schema-location default \
             -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
-            /tmp/rendered/default.yaml /tmp/rendered/dev.yaml /tmp/rendered/prod.yaml /tmp/rendered/onprem.yaml /tmp/rendered/observability.yaml
+            /tmp/rendered/default.yaml /tmp/rendered/dev.yaml /tmp/rendered/prod.yaml /tmp/rendered/onprem.yaml \
+            /tmp/rendered/obs-agent.yaml /tmp/rendered/obs-central.yaml /tmp/rendered/obs-standalone.yaml
 
       - name: Trivy Kubernetes Security & Misconfiguration Scan
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0

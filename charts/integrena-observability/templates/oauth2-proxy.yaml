@@ -1,12 +1,15 @@
-{{- if .Values.observability.oauth2Proxy.enabled }}
-{{- $proxy := .Values.observability.oauth2Proxy }}
-{{- $o2Port := int .Values.observability.openobserve.servicePort }}
+{{- if .Values.oauth2Proxy.enabled }}
+{{- if not .Values.openobserve.enabled }}
+{{- fail "openobserve.enabled must be true when oauth2Proxy.enabled=true (oauth2-proxy fronts the in-release OpenObserve service)" }}
+{{- end }}
+{{- $proxy := .Values.oauth2Proxy }}
+{{- $o2Port := int .Values.openobserve.servicePort }}
 apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: {{ .Release.Name }}-obs-oauth2-proxy
   labels:
-    {{- include "integrena-cell.labels" . | nindent 4 }}
+    {{- include "integrena-observability.labels" . | nindent 4 }}
     integrena.io/bulkhead: observability
 automountServiceAccountToken: false
 {{- if .Values.externalSecrets.enabled }}
@@ -16,7 +19,7 @@ kind: ExternalSecret
 metadata:
   name: {{ $proxy.secretName }}
   labels:
-    {{- include "integrena-cell.labels" . | nindent 4 }}
+    {{- include "integrena-observability.labels" . | nindent 4 }}
     integrena.io/secret-scope: observability
   annotations:
     argocd.argoproj.io/sync-wave: "-2"
@@ -42,7 +45,7 @@ kind: Deployment
 metadata:
   name: {{ .Release.Name }}-obs-oauth2-proxy
   labels:
-    {{- include "integrena-cell.labels" . | nindent 4 }}
+    {{- include "integrena-observability.labels" . | nindent 4 }}
     app.kubernetes.io/name: integrena-obs-oauth2-proxy
     integrena.io/bulkhead: observability
 spec:
@@ -54,22 +57,22 @@ spec:
   template:
     metadata:
       labels:
-        {{- include "integrena-cell.labels" . | nindent 8 }}
+        {{- include "integrena-observability.labels" . | nindent 8 }}
         app.kubernetes.io/name: integrena-obs-oauth2-proxy
         integrena.io/bulkhead: observability
     spec:
       serviceAccountName: {{ .Release.Name }}-obs-oauth2-proxy
       automountServiceAccountToken: false
-      {{- include "integrena-cell.imagePullSecrets" . | nindent 6 }}
+      {{- include "integrena-observability.imagePullSecrets" . | nindent 6 }}
       securityContext:
-        {{- include "integrena-cell.podSecurityContext" . | nindent 8 }}
-      {{- include "integrena-cell.topologySpread" (dict "name" "integrena-obs-oauth2-proxy" "instance" .Release.Name) | nindent 6 }}
+        {{- include "integrena-observability.podSecurityContext" . | nindent 8 }}
+      {{- include "integrena-observability.topologySpread" (dict "name" "integrena-obs-oauth2-proxy" "instance" .Release.Name) | nindent 6 }}
       containers:
         - name: oauth2-proxy
-          image: {{ include "integrena-cell.image" (dict "registry" .Values.global.imageRegistry "airgapMirror" .Values.global.airgapMirrorRegistry "image" $proxy.image) | quote }}
+          image: {{ include "integrena-observability.image" (dict "registry" .Values.global.imageRegistry "airgapMirror" .Values.global.airgapMirrorRegistry "image" $proxy.image) | quote }}
           imagePullPolicy: {{ .Values.global.imagePullPolicy }}
           securityContext:
-            {{- include "integrena-cell.containerSecurityContext" . | nindent 12 }}
+            {{- include "integrena-observability.containerSecurityContext" . | nindent 12 }}
           args:
             - "--provider=oidc"
             - "--oidc-issuer-url={{ .Values.endpoints.oidcIssuerUrl }}"
@@ -120,7 +123,7 @@ kind: Service
 metadata:
   name: {{ .Release.Name }}-obs-oauth2-proxy
   labels:
-    {{- include "integrena-cell.labels" . | nindent 4 }}
+    {{- include "integrena-observability.labels" . | nindent 4 }}
     app.kubernetes.io/name: integrena-obs-oauth2-proxy
 spec:
   type: ClusterIP
@@ -139,7 +142,7 @@ kind: PodDisruptionBudget
 metadata:
   name: {{ .Release.Name }}-obs-oauth2-proxy
   labels:
-    {{- include "integrena-cell.labels" . | nindent 4 }}
+    {{- include "integrena-observability.labels" . | nindent 4 }}
 spec:
   minAvailable: {{ $proxy.minAvailable }}
   selector:
@@ -148,14 +151,14 @@ spec:
       app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 {{- if $proxy.ingress.enabled }}
-{{- $tlsSecret := required "observability.oauth2Proxy.ingress.tlsSecretName is required when ingress.enabled=true (TLS-only observability law)" $proxy.ingress.tlsSecretName }}
+{{- $tlsSecret := required "oauth2Proxy.ingress.tlsSecretName is required when ingress.enabled=true (TLS-only observability law)" $proxy.ingress.tlsSecretName }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: {{ .Release.Name }}-observability
   labels:
-    {{- include "integrena-cell.labels" . | nindent 4 }}
+    {{- include "integrena-observability.labels" . | nindent 4 }}
     integrena.io/bulkhead: observability
   annotations:
     argocd.argoproj.io/sync-wave: "3"
@@ -189,7 +192,7 @@ kind: NetworkPolicy
 metadata:
   name: {{ .Release.Name }}-bulkhead-obs-oauth2-proxy
   labels:
-    {{- include "integrena-cell.labels" . | nindent 4 }}
+    {{- include "integrena-observability.labels" . | nindent 4 }}
     integrena.io/bulkhead: observability
 spec:
   podSelector:

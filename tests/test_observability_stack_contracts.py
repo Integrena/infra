@@ -1,87 +1,71 @@
-"""Contract tests for Enterprise OpenObserve, OTel Collector, OAuth2 Proxy, and Provisioner Helm templates."""
+"""Contract tests for dedicated charts/integrena-observability Helm chart."""
 
 from __future__ import annotations
 
+import json
+
 import jsonschema
 import pytest
-from _contract_helpers import AIRGAP_DIR, CHART_DIR, deep_merge, load_base_values, load_schema
+import yaml
+from _contract_helpers import AIRGAP_DIR, CHART_DIR, OBS_CHART_DIR, REPO_ROOT, deep_merge
 
 OBSERVABILITY_TEMPLATES: tuple[str, ...] = (
-    "observability-openobserve.yaml",
-    "observability-otel-collector.yaml",
-    "observability-otel-node-agent.yaml",
-    "observability-oauth2-proxy.yaml",
-    "observability-provisioner-job.yaml",
+    "network-policy-base.yaml",
+    "openobserve.yaml",
+    "otel-collector.yaml",
+    "otel-node-agent.yaml",
+    "kube-state-metrics.yaml",
+    "oauth2-proxy.yaml",
+    "provisioner-job.yaml",
 )
 
 
-def _read_template(name: str) -> str:
-    return (CHART_DIR / "templates" / name).read_text(encoding="utf-8")
+def _load_obs_schema() -> dict[str, object]:
+    loaded: object = json.loads((OBS_CHART_DIR / "values.schema.json").read_text(encoding="utf-8"))
+    assert isinstance(loaded, dict)
+    return loaded
 
 
-def test_observability_stack_enabled_profile_validates_against_schema() -> None:
-    schema = load_schema()
-    base = load_base_values()
-    override: dict[str, object] = {
-        "observability": {
-            "openobserve": {
-                "enabled": True,
-                "replicaCount": 2,
-                "minAvailable": 1,
-                "retentionDays": 30,
-                "cacheSizeLimit": "1Gi",
-                "s3": {
-                    "endpoint": "https://s3.us-east-1.amazonaws.com",
-                    "bucket": "utility-cell-observability",
-                    "region": "us-east-1",
-                    "provider": "s3",
-                    "forcePathStyle": False,
-                },
-            },
-            "otelCollector": {
-                "enabled": True,
-                "replicaCount": 1,
-                "enableKubernetesMetrics": True,
-                "nodeAgent": {"enabled": False, "enableHostPodLogs": False, "kubeletInsecureSkipVerify": False},
-            },
-            "oauth2Proxy": {
-                "enabled": True,
-                "replicaCount": 2,
-                "minAvailable": 1,
-                "clientId": "integrena-observability",
-                "oidcGroupsClaim": "groups",
-                "allowedGroup": "/devops",
-                "ingress": {
-                    "enabled": True,
-                    "host": "obs.utility.internal",
-                    "tlsSecretName": "integrena-obs-tls",
-                },
-            },
-            "provisioner": {
-                "enabled": True,
-                "useArgoPostSyncHook": True,
-                "org": "default",
-            },
-        }
-    }
+def _load_obs_base_values() -> dict[str, object]:
+    loaded: object = yaml.safe_load((OBS_CHART_DIR / "values.yaml").read_text(encoding="utf-8"))
+    assert isinstance(loaded, dict)
+    return loaded
+
+
+def _read_obs_template(name: str) -> str:
+    return (OBS_CHART_DIR / "templates" / name).read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("profile_name", ["agent-values.yaml", "central-values.yaml", "standalone-values.yaml"])
+def test_observability_chart_profiles_conform_to_strict_schema(profile_name: str) -> None:
+    schema = _load_obs_schema()
+    base = _load_obs_base_values()
+    override: object = yaml.safe_load((OBS_CHART_DIR / "ci" / profile_name).read_text(encoding="utf-8"))
+    assert isinstance(override, dict)
     jsonschema.validate(instance=deep_merge(base, override), schema=schema)
 
 
 @pytest.mark.parametrize(
     "override",
     [
-        {"observability": {"openobserve": {"image": {"tag": "latest"}}}},
-        {"observability": {"openobserve": {"retentionDays": 0}}},
-        {"observability": {"openobserve": {"s3": {"provider": "local-disk"}}}},
-        {"observability": {"openobserve": {"unknownKey": True}}},
-        {"observability": {"otelCollector": {"image": {"tag": "latest"}}}},
-        {"observability": {"otelCollector": {"kubernetesApiEgressCidrs": []}}},
-        {"observability": {"otelCollector": {"nodeAgent": {"unknownField": True}}}},
-        {"observability": {"oauth2Proxy": {"image": {"tag": "latest"}}}},
-        {"observability": {"oauth2Proxy": {"allowedGroup": ""}}},
-        {"observability": {"provisioner": {"image": {"tag": "latest"}}}},
+        {"security": {"runAsNonRoot": False}},
+        {"security": {"runAsUser": 500}},
+        {"openobserve": {"image": {"tag": "latest"}}},
+        {"openobserve": {"retentionDays": 0}},
+        {"openobserve": {"s3": {"provider": "local-disk"}}},
+        {"openobserve": {"unknownKey": True}},
+        {"otelCollector": {"image": {"tag": "latest"}}},
+        {"otelCollector": {"kubernetesApiEgressCidrs": []}},
+        {"otelCollector": {"nodeAgent": {"unknownField": True}}},
+        {"kubeStateMetrics": {"image": {"tag": "latest"}}},
+        {"kubeStateMetrics": {"unknownField": True}},
+        {"oauth2Proxy": {"image": {"tag": "latest"}}},
+        {"oauth2Proxy": {"allowedGroup": ""}},
+        {"provisioner": {"image": {"tag": "latest"}}},
     ],
     ids=[
+        "root-user",
+        "low-uid",
         "openobserve-latest-tag",
         "openobserve-zero-retention",
         "openobserve-invalid-s3-provider",
@@ -89,20 +73,22 @@ def test_observability_stack_enabled_profile_validates_against_schema() -> None:
         "otel-collector-latest-tag",
         "otel-collector-empty-k8s-cidrs",
         "otel-node-agent-unknown-key",
+        "kube-state-metrics-latest-tag",
+        "kube-state-metrics-unknown-key",
         "oauth2-proxy-latest-tag",
         "oauth2-proxy-empty-group",
         "provisioner-latest-tag",
     ],
 )
 def test_observability_schema_rejects_insecure_overrides(override: dict[str, object]) -> None:
-    schema = load_schema()
-    base = load_base_values()
+    schema = _load_obs_schema()
+    base = _load_obs_base_values()
     with pytest.raises(jsonschema.ValidationError):
         jsonschema.validate(instance=deep_merge(base, override), schema=schema)
 
 
 def test_openobserve_template_enforces_stateless_ha_storage() -> None:
-    raw = _read_template("observability-openobserve.yaml")
+    raw = _read_obs_template("openobserve.yaml")
     for required_token in (
         "name: ZO_LOCAL_MODE",
         'value: "false"',
@@ -111,18 +97,19 @@ def test_openobserve_template_enforces_stateless_ha_storage() -> None:
         "name: ZO_S3_BUCKET_NAME",
         "name: ZO_COMPACT_DATA_RETENTION_DAYS",
         "sizeLimit: {{ $o2.cacheSizeLimit }}",
+        "openobserve.replicaCount must be 1 when openobserve.mode=single",
         "kind: PodDisruptionBudget",
     ):
         assert required_token in raw, f"Missing required OpenObserve HA token: {required_token}"
 
 
 def test_openobserve_template_enforces_eso_peer_bulkhead() -> None:
-    raw = _read_template("observability-openobserve.yaml")
+    raw = _read_obs_template("openobserve.yaml")
     for required_token in (
         "kind: ExternalSecret",
         "bulkhead-openobserve",
-        'include "integrena-cell.netpol.egress.postgres"',
-        'include "integrena-cell.netpol.egress.objectStore"',
+        'include "integrena-observability.netpol.egress.postgres"',
+        'include "integrena-observability.netpol.egress.objectStore"',
     ):
         assert required_token in raw, f"Missing required OpenObserve security token: {required_token}"
     egress_section = raw.split("  egress:", maxsplit=1)[1]
@@ -130,45 +117,86 @@ def test_openobserve_template_enforces_eso_peer_bulkhead() -> None:
 
 
 def test_otel_collector_gateway_enforces_restricted_pss_without_hostpath() -> None:
-    raw = _read_template("observability-otel-collector.yaml")
+    raw = _read_obs_template("otel-collector.yaml")
+    otel_cfg = _read_obs_template("_helpers_otel.tpl")
     assert "hostPath:" not in raw, "Default OTel Collector Deployment must not mount hostPath (Restricted PSS)"
+    assert "k8s_cluster:" not in raw
+    assert "k8s_cluster:" not in otel_cfg, (
+        "OTel Collector must not duplicate kube-state-metrics via k8s_cluster receiver"
+    )
     for required_token in (
         "kind: Deployment",
-        "k8s_cluster:",
-        "k8sobjects:",
-        "k8sattributes:",
-        'stream-name: "k8s_events"',
+        "otelCollector.replicaCount must be 1",
+        "otelCollector.openobserveEndpoint is required",
+        "checksum/config: {{ $renderedConfig | sha256sum }}",
         "kind: ExternalSecret",
         "bulkhead-otel-collector",
     ):
         assert required_token in raw, f"Missing required OTel Collector token: {required_token}"
+    for required_cfg_token in (
+        "prometheus:",
+        "job_name: kube-state-metrics",
+        "k8sobjects:",
+        "k8sattributes:",
+        "transform/k8s_events:",
+        "key: k8s.cluster.name",
+        'stream-name: "k8s_events"',
+    ):
+        assert required_cfg_token in otel_cfg, f"Missing required OTel config helper token: {required_cfg_token}"
 
 
-def test_otel_node_agent_uses_cluster_ca_without_hardcoded_tls_bypass() -> None:
-    raw = _read_template("observability-otel-node-agent.yaml")
+def test_kube_state_metrics_enforces_restricted_pss_zero_secrets_rbac() -> None:
+    raw = _read_obs_template("kube-state-metrics.yaml")
+    rbac_section = raw.split("kind: ClusterRoleBinding", maxsplit=1)[0]
+    assert "- secrets" not in rbac_section
+    assert "- configmaps" not in rbac_section
+    for forbidden_verb in ('"create"', '"update"', '"patch"', '"delete"'):
+        assert forbidden_verb not in rbac_section
+    for required_token in (
+        "kind: Deployment",
+        'include "integrena-observability.podSecurityContext"',
+        'include "integrena-observability.containerSecurityContext"',
+        "bulkhead-kube-state-metrics",
+        "port: 8080",
+    ):
+        assert required_token in raw, f"Missing required kube-state-metrics token: {required_token}"
+
+
+def test_otel_node_agent_uses_node_ip_cluster_ca_without_hardcoded_tls_bypass() -> None:
+    raw = _read_obs_template("otel-node-agent.yaml")
+    otel_cfg = _read_obs_template("_helpers_otel.tpl")
     assert "insecure_skip_verify: true" not in raw
+    assert "insecure_skip_verify: true" not in otel_cfg
     for required_token in (
         "kind: DaemonSet",
-        "kubeletstats:",
-        "ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt",
-        "filelog:",
+        "otelCollector.openobserveEndpoint is required",
+        "checksum/config: {{ $renderedConfig | sha256sum }}",
         "bulkhead-otel-node-agent",
     ):
         assert required_token in raw, f"Missing required OTel node agent token: {required_token}"
+    for required_cfg_token in (
+        "kubeletstats:",
+        'endpoint: "https://${env:K8S_NODE_IP}:10250"',
+        "ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt",
+        "filelog:",
+    ):
+        assert required_cfg_token in otel_cfg, f"Missing required OTel node agent config token: {required_cfg_token}"
 
 
 def test_otel_collector_cluster_role_forbids_secrets_nodes_proxy_writes() -> None:
-    raw = _read_template("observability-otel-collector.yaml")
+    raw = _read_obs_template("otel-collector.yaml")
     rbac_section = raw.split("kind: ClusterRoleBinding", maxsplit=1)[0]
     assert '"secrets"' not in rbac_section
     assert '"nodes/proxy"' not in rbac_section
     assert 'apiGroups: ["events.k8s.io"]' in rbac_section
+    assert '"replicationcontrollers"' in rbac_section
+    assert '"resourcequotas"' in rbac_section
     for forbidden_verb in ('"create"', '"update"', '"patch"', '"delete"'):
         assert forbidden_verb not in rbac_section
 
 
 def test_oauth2_proxy_template_enforces_oidc_group_rbac() -> None:
-    raw = _read_template("observability-oauth2-proxy.yaml")
+    raw = _read_obs_template("oauth2-proxy.yaml")
     for required_token in (
         '"--provider=oidc"',
         '"--oidc-issuer-url={{ .Values.endpoints.oidcIssuerUrl }}"',
@@ -183,7 +211,7 @@ def test_oauth2_proxy_template_enforces_oidc_group_rbac() -> None:
 
 
 def test_oauth2_proxy_template_enforces_tls_only_ingress_external_oidc() -> None:
-    raw = _read_template("observability-oauth2-proxy.yaml")
+    raw = _read_obs_template("oauth2-proxy.yaml")
     for required_token in (
         "kind: Ingress",
         "tlsSecretName is required",
@@ -197,23 +225,19 @@ def test_oauth2_proxy_template_enforces_tls_only_ingress_external_oidc() -> None
 
 @pytest.mark.parametrize("template_name", OBSERVABILITY_TEMPLATES)
 def test_observability_templates_have_zero_peerless_egress_rules(template_name: str) -> None:
-    raw = _read_template(template_name)
+    raw = _read_obs_template(template_name)
     assert "\n    - ports:\n" not in raw, f"Peerless egress rule found in {template_name}"
 
 
-def test_otel_netpol_helper_allows_in_namespace_collector_egress() -> None:
-    helpers_tpl = _read_template("_helpers_netpol.tpl")
-    assert ".Values.observability.otelCollector.enabled" in helpers_tpl
-    assert "app.kubernetes.io/name: integrena-otel-collector" in helpers_tpl
-    assert "port: 4318" in helpers_tpl
-
-
 def test_provisioner_job_template_enforces_postsync_zero_trust_bulkhead() -> None:
-    raw = _read_template("observability-provisioner-job.yaml")
+    raw = _read_obs_template("provisioner-job.yaml")
+    assert ".Values.otelCollector" not in raw, "Provisioner must not couple to otelCollector values"
     for required_token in (
         "kind: Job",
         "argocd.argoproj.io/hook: PostSync",
         "automountServiceAccountToken: false",
+        "provisioner.openobserveEndpoint is required",
+        "$prov.openobserveEgressCidrs",
         "key: root_user_email",
         "key: root_user_password",
         "bulkhead-obs-provisioner",
@@ -221,11 +245,43 @@ def test_provisioner_job_template_enforces_postsync_zero_trust_bulkhead() -> Non
         assert required_token in raw, f"Missing required provisioner Job token: {required_token}"
 
 
+def test_ci_profiles_cover_node_agent_without_hostpath() -> None:
+    for profile_name in ("agent-values.yaml", "standalone-values.yaml"):
+        override = yaml.safe_load((OBS_CHART_DIR / "ci" / profile_name).read_text(encoding="utf-8"))
+        node_agent = override["otelCollector"]["nodeAgent"]
+        assert node_agent["enabled"] is True, f"{profile_name} must render otel-node-agent in CI"
+        assert node_agent["enableHostPodLogs"] is False, f"{profile_name} must keep hostPath logs disabled in CI"
+
+
+def test_release_workflow_publishes_both_oci_charts() -> None:
+    release_wf = (REPO_ROOT / ".github" / "workflows" / "release-chart.yml").read_text(encoding="utf-8")
+    assert "integrena-cell" in release_wf
+    assert "integrena-observability" in release_wf
+    assert "cosign sign" in release_wf
+    assert "cosign verify" in release_wf
+
+
+def test_integrena_cell_chart_stays_decoupled_from_observability_platform() -> None:
+    cell_templates = {p.name for p in (CHART_DIR / "templates").glob("*.yaml")}
+    for forbidden in (
+        "observability-openobserve.yaml",
+        "observability-otel-collector.yaml",
+        "observability-otel-node-agent.yaml",
+        "observability-oauth2-proxy.yaml",
+        "observability-provisioner-job.yaml",
+    ):
+        assert forbidden not in cell_templates
+    netpol_helper = (CHART_DIR / "templates" / "_helpers_netpol.tpl").read_text(encoding="utf-8")
+    assert "port: 4317" in netpol_helper
+    assert "port: 4318" in netpol_helper
+
+
 def test_airgap_image_list_includes_observability_stack_images() -> None:
     raw = (AIRGAP_DIR / "images.txt.example").read_text(encoding="utf-8")
     for image_ref in (
         "openobserve/openobserve:v1.2.0",
         "otel/opentelemetry-collector-contrib:0.140.0",
+        "kube-state-metrics/kube-state-metrics:v2.14.0",
         "oauth2-proxy/oauth2-proxy:v7.8.1",
         "integrena-observability-provisioner:0.2.0",
     ):

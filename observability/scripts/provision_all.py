@@ -64,6 +64,7 @@ def main(environ: Mapping[str, str] | None = None) -> int:
     sys.stdout.write(
         "[openobserve] alerts provisioned: "
         f"created={summary.alerts_created} updated={summary.alerts_updated} "
+        f"skipped={summary.alerts_skipped} "
         f"destination={summary.destination_action.value} retention_applied={summary.retention_applied}\n"
     )
     return 0

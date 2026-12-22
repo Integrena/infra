@@ -74,6 +74,8 @@ Shared CellSettings environment variables matching integrena CellSettings.from_e
   value: {{ .Values.global.env | quote }}
 - name: INTEGRENA_CELL_ORG_UNIT_ID
   value: {{ .Values.global.cellOrgUnitId | quote }}
+- name: INTEGRENA_ENABLED_MODULES
+  value: {{ .Values.global.enabledModules | default "" | quote }}
 - name: INTEGRENA_TEMPORAL_ADDRESS
   value: {{ .Values.endpoints.temporalAddress | quote }}
 - name: INTEGRENA_TEMPORAL_NAMESPACE

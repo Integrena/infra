@@ -1,0 +1,16 @@
+Integrena Enterprise Observability Stack deployed!
+
+  Release:     {{ .Release.Name }}
+  Namespace:   {{ .Release.Namespace }}
+  Utility ID:  {{ .Values.global.utilityId }}
+  Environment: {{ .Values.global.env }}
+
+Active Components:
+  - OpenObserve:           {{ .Values.openobserve.enabled }} (mode: {{ .Values.openobserve.mode }})
+  - OTel Gateway:          {{ .Values.otelCollector.enabled }} (Service: {{ .Release.Name }}-otel-collector:4317)
+  - OTel Node Agent (DS):  {{ and .Values.otelCollector.enabled .Values.otelCollector.nodeAgent.enabled }}
+  - kube-state-metrics:    {{ .Values.kubeStateMetrics.enabled }}
+  - OAuth2 OIDC Proxy:     {{ .Values.oauth2Proxy.enabled }}
+  - Provisioner Job:       {{ .Values.provisioner.enabled }}
+  - Zero-Trust NetPols:    {{ .Values.security.enableNetworkPolicies }}
+  - External Secrets:      {{ .Values.externalSecrets.enabled }}

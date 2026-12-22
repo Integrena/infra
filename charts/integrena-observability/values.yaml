@@ -1,0 +1,211 @@
+# Enterprise Cloud-Agnostic Observability Stack for Integrena Utility Cells.
+# Supports 3 deployment topologies:
+#   1. agent      (in cell cluster: OTel Gateway + Node Agent -> external OpenObserve)
+#   2. central    (in Ops cluster:  OpenObserve HA + OAuth2 Proxy + Provisioner)
+#   3. standalone (air-gapped cell: OpenObserve HA + OTel + OAuth2 Proxy + Provisioner)
+
+global:
+  utilityId: "reference-sandbox"
+  env: "dev"
+  clusterName: ""
+  imageRegistry: "ghcr.io/integrena"
+  airgapMirrorRegistry: ""
+  imagePullPolicy: IfNotPresent
+  imagePullSecrets: []
+  commonLabels: {}
+
+security:
+  enableNetworkPolicies: true
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  readOnlyRootFilesystem: true
+  dnsNamespaceSelector:
+    kubernetes.io/metadata.name: kube-system
+  ingressNamespaceSelector:
+    kubernetes.io/metadata.name: ingress-nginx
+  platformNamespaceSelector:
+    kubernetes.io/metadata.name: integrena-platform
+  cellNamespaceSelector:
+    kubernetes.io/metadata.name: integrena-cell
+  databaseEgressCidrs:
+    - "10.0.0.0/8"
+  objectStoreEgressCidrs:
+    - "10.0.0.0/8"
+  oidcEgressCidrs:
+    - "10.0.0.0/8"
+
+endpoints:
+  oidcIssuerUrl: "https://idp.utility.internal/realms/integrena"
+
+externalSecrets:
+  enabled: true
+  refreshInterval: "15m"
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: utility-secret-store
+
+openobserve:
+  enabled: false
+  mode: "cluster"
+  replicaCount: 2
+  minAvailable: 1
+  image:
+    registry: "docker.io"
+    repository: openobserve/openobserve
+    tag: "v1.2.0"
+    digest: ""
+  servicePort: 5080
+  grpcPort: 5081
+  retentionDays: 30
+  cacheSizeLimit: "1Gi"
+  nats:
+    addr: ""
+    egressCidrs: []
+  s3:
+    endpoint: ""
+    bucket: ""
+    region: "us-east-1"
+    provider: "s3"
+    forcePathStyle: true
+  secretName: "integrena-openobserve-secrets"
+  remoteKeys:
+    rootUserEmail: "utility/openobserve-root-email"
+    rootUserPassword: "utility/openobserve-root-password"
+    metaPostgresDsn: "utility/openobserve-meta-postgres-dsn"
+    s3AccessKey: "utility/openobserve-s3-access-key"
+    s3SecretKey: "utility/openobserve-s3-secret-key"
+  resources:
+    requests:
+      cpu: "250m"
+      memory: "512Mi"
+      ephemeral-storage: "512Mi"
+    limits:
+      cpu: "1000m"
+      memory: "2Gi"
+      ephemeral-storage: "2Gi"
+
+otelCollector:
+  enabled: false
+  replicaCount: 1
+  minAvailable: 0
+  image:
+    registry: "docker.io"
+    repository: otel/opentelemetry-collector-contrib
+    tag: "0.140.0"
+    digest: ""
+  openobserveEndpoint: ""
+  openobserveEgressCidrs: []
+  basicAuthSecretName: "integrena-otel-openobserve-auth"
+  basicAuthRemoteKey: "utility/otel-openobserve-basic-auth"
+  enableKubernetesMetrics: true
+  kubernetesApiEgressCidrs:
+    - "10.0.0.0/8"
+    - "172.16.0.0/12"
+    - "192.168.0.0/16"
+  scrapeTargets: []
+  scrapeEgressCidrs: []
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "256Mi"
+      ephemeral-storage: "256Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+      ephemeral-storage: "512Mi"
+  nodeAgent:
+    enabled: false
+    enableHostPodLogs: false
+    kubeletInsecureSkipVerify: false
+    resources:
+      requests:
+        cpu: "50m"
+        memory: "128Mi"
+        ephemeral-storage: "128Mi"
+      limits:
+        cpu: "250m"
+        memory: "256Mi"
+        ephemeral-storage: "256Mi"
+
+# Official CNCF kube-state-metrics (single source of truth for K8s object inventory metrics).
+# Set enabled: false and externalEndpoint if the cluster already runs kube-state-metrics.
+kubeStateMetrics:
+  enabled: false
+  externalEndpoint: ""
+  image:
+    registry: "registry.k8s.io"
+    repository: kube-state-metrics/kube-state-metrics
+    tag: "v2.14.0"
+    digest: ""
+  resources:
+    requests:
+      cpu: "20m"
+      memory: "64Mi"
+      ephemeral-storage: "32Mi"
+    limits:
+      cpu: "150m"
+      memory: "192Mi"
+      ephemeral-storage: "64Mi"
+
+oauth2Proxy:
+  enabled: false
+  replicaCount: 2
+  minAvailable: 1
+  image:
+    registry: "quay.io"
+    repository: oauth2-proxy/oauth2-proxy
+    tag: "v7.8.1"
+    digest: ""
+  clientId: "integrena-observability"
+  oidcGroupsClaim: "groups"
+  allowedGroup: "/devops"
+  secretName: "integrena-obs-oauth2-proxy-secrets"
+  remoteKeys:
+    clientSecret: "utility/obs-oauth2-client-secret"
+    cookieSecret: "utility/obs-oauth2-cookie-secret"
+  ingress:
+    enabled: false
+    className: "nginx"
+    host: "obs.utility.internal"
+    tlsSecretName: "integrena-obs-tls"
+    annotations: {}
+  resources:
+    requests:
+      cpu: "50m"
+      memory: "64Mi"
+      ephemeral-storage: "64Mi"
+    limits:
+      cpu: "250m"
+      memory: "128Mi"
+      ephemeral-storage: "128Mi"
+
+provisioner:
+  enabled: false
+  useArgoPostSyncHook: true
+  backoffLimit: 3
+  activeDeadlineSeconds: 300
+  ttlSecondsAfterFinished: 600
+  image:
+    registry: ""
+    repository: integrena-observability-provisioner
+    tag: "0.2.0"
+    digest: ""
+  command:
+    - "python3"
+    - "-m"
+    - "observability.scripts.provision_all"
+  openobserveEndpoint: ""
+  openobserveEgressCidrs: []
+  org: "default"
+  alertWebhookUrl: ""
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+      ephemeral-storage: "64Mi"
+    limits:
+      cpu: "250m"
+      memory: "256Mi"
+      ephemeral-storage: "128Mi"

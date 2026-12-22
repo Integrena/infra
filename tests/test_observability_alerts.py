@@ -6,11 +6,13 @@ import json
 from collections.abc import Mapping
 from pathlib import Path
 
+import pytest
 from _obs_test_helpers import FakeHttpTransport
 
 from observability.scripts.openobserve_http import (
     HttpResponse,
     OpenObserveConnectionConfig,
+    OpenObserveHttpError,
     ProvisionAction,
     StreamType,
 )
@@ -177,5 +179,57 @@ def test_provision_all_orchestrates_dashboards_alerts_with_encoded_org() -> None
     assert report.dashboards[0].action is ProvisionAction.CREATED
     assert report.alerts.destination_action is ProvisionAction.SKIPPED
     assert report.alerts.alerts_created == len(EXPECTED_ALERT_NAMES)
+    assert report.alerts.alerts_skipped == 0
     assert report.alerts.retention_applied == 3
     assert any("/api/acme%20utility%2Fprod/dashboards" in p for p in paths_seen)
+
+
+def test_provision_alerts_defers_rules_when_day_zero_stream_missing() -> None:
+    def _handler(
+        method: str,
+        path: str,
+        _params: Mapping[str, str] | None,
+        _body: object | None,
+    ) -> HttpResponse:
+        if method == "GET" and path.endswith("/alerts"):
+            return HttpResponse(200, {"list": []})
+        if method == "POST" and path.endswith("/alerts"):
+            return HttpResponse(404, {"code": 404, "message": "Stream not found"})
+        if method == "PUT" and "/streams/" in path:
+            return HttpResponse(404, {"code": 404, "message": "Stream not found"})
+        return HttpResponse(405, {})
+
+    config = OpenObserveConnectionConfig(
+        base_url="http://openobserve.test:5080",
+        org="default",
+        username="root@test.local",
+        password="secret",
+    )
+    summary = provision_alerts_and_retention(config, transport=FakeHttpTransport(_handler))
+
+    assert summary.alerts_created == 0
+    assert summary.alerts_skipped == len(EXPECTED_ALERT_NAMES)
+    assert summary.retention_applied == 0
+
+
+def test_provision_alerts_fails_closed_on_non_stream_404() -> None:
+    def _handler(
+        method: str,
+        path: str,
+        _params: Mapping[str, str] | None,
+        _body: object | None,
+    ) -> HttpResponse:
+        if method == "GET" and path.endswith("/alerts"):
+            return HttpResponse(200, {"list": []})
+        if method == "POST" and path.endswith("/alerts"):
+            return HttpResponse(404, {"code": 404, "message": "Route not found"})
+        return HttpResponse(405, {})
+
+    config = OpenObserveConnectionConfig(
+        base_url="http://openobserve.test:5080",
+        org="default",
+        username="root@test.local",
+        password="secret",
+    )
+    with pytest.raises(OpenObserveHttpError):
+        provision_alerts_and_retention(config, transport=FakeHttpTransport(_handler))
