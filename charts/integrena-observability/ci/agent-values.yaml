@@ -1,0 +1,41 @@
+# CI Profile: Agent Mode (Option A — runs in Utility Cell cluster, ships telemetry out to external OpenObserve)
+global:
+  utilityId: "acme-power"
+  env: "prod"
+  clusterName: "acme-prod-oke"
+  imageRegistry: "ghcr.io/integrena"
+
+openobserve:
+  enabled: false
+
+otelCollector:
+  enabled: true
+  replicaCount: 1
+  minAvailable: 0
+  openobserveEndpoint: "https://obs-mgmt.integrena.internal/api/acme"
+  openobserveEgressCidrs:
+    - "10.20.0.0/16"
+  enableKubernetesMetrics: true
+  image:
+    registry: "docker.io"
+    repository: otel/opentelemetry-collector-contrib
+    tag: "0.140.0"
+    digest: "sha256:5555555555555555555555555555555555555555555555555555555555555555"
+  nodeAgent:
+    enabled: true
+    enableHostPodLogs: false
+    kubeletInsecureSkipVerify: false
+
+kubeStateMetrics:
+  enabled: true
+  image:
+    registry: "registry.k8s.io"
+    repository: kube-state-metrics/kube-state-metrics
+    tag: "v2.14.0"
+    digest: "sha256:8888888888888888888888888888888888888888888888888888888888888888"
+
+oauth2Proxy:
+  enabled: false
+
+provisioner:
+  enabled: false

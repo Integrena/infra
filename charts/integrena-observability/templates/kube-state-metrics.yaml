@@ -1,0 +1,196 @@
+{{- if .Values.kubeStateMetrics.enabled }}
+{{- $ksm := .Values.kubeStateMetrics }}
+{{- $otel := .Values.otelCollector }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .Release.Name }}-kube-state-metrics
+  labels:
+    {{- include "integrena-observability.labels" . | nindent 4 }}
+    integrena.io/bulkhead: observability
+automountServiceAccountToken: true
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ .Release.Name }}-kube-state-metrics-readonly
+  labels:
+    {{- include "integrena-observability.labels" . | nindent 4 }}
+rules:
+  # Strictly read-only Kubernetes inventory state (ZERO secrets, ZERO configmaps, ZERO writes).
+  - apiGroups: [""]
+    resources:
+      - endpoints
+      - limitranges
+      - namespaces
+      - nodes
+      - persistentvolumeclaims
+      - persistentvolumes
+      - pods
+      - replicationcontrollers
+      - resourcequotas
+      - services
+    verbs: ["list", "watch"]
+  - apiGroups: ["apps"]
+    resources:
+      - daemonsets
+      - deployments
+      - replicasets
+      - statefulsets
+    verbs: ["list", "watch"]
+  - apiGroups: ["batch"]
+    resources:
+      - cronjobs
+      - jobs
+    verbs: ["list", "watch"]
+  - apiGroups: ["autoscaling"]
+    resources:
+      - horizontalpodautoscalers
+    verbs: ["list", "watch"]
+  - apiGroups: ["policy"]
+    resources:
+      - poddisruptionbudgets
+    verbs: ["list", "watch"]
+  - apiGroups: ["networking.k8s.io"]
+    resources:
+      - ingresses
+      - networkpolicies
+    verbs: ["list", "watch"]
+  - apiGroups: ["storage.k8s.io"]
+    resources:
+      - storageclasses
+      - volumeattachments
+    verbs: ["list", "watch"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources:
+      - leases
+    verbs: ["list", "watch"]
+  - apiGroups: ["certificates.k8s.io"]
+    resources:
+      - certificatesigningrequests
+    verbs: ["list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ .Release.Name }}-kube-state-metrics-readonly
+  labels:
+    {{- include "integrena-observability.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ .Release.Name }}-kube-state-metrics-readonly
+subjects:
+  - kind: ServiceAccount
+    name: {{ .Release.Name }}-kube-state-metrics
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-kube-state-metrics
+  labels:
+    {{- include "integrena-observability.labels" . | nindent 4 }}
+    app.kubernetes.io/name: integrena-kube-state-metrics
+    integrena.io/bulkhead: observability
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: integrena-kube-state-metrics
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        {{- include "integrena-observability.labels" . | nindent 8 }}
+        app.kubernetes.io/name: integrena-kube-state-metrics
+        integrena.io/bulkhead: observability
+    spec:
+      serviceAccountName: {{ .Release.Name }}-kube-state-metrics
+      {{- include "integrena-observability.imagePullSecrets" . | nindent 6 }}
+      securityContext:
+        {{- include "integrena-observability.podSecurityContext" . | nindent 8 }}
+      containers:
+        - name: kube-state-metrics
+          image: {{ include "integrena-observability.image" (dict "registry" .Values.global.imageRegistry "airgapMirror" .Values.global.airgapMirrorRegistry "image" $ksm.image) | quote }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          args:
+            - "--port=8080"
+            - "--telemetry-port=8081"
+            - "--resources=certificatesigningrequests,cronjobs,daemonsets,deployments,endpoints,horizontalpodautoscalers,ingresses,jobs,leases,limitranges,namespaces,networkpolicies,nodes,persistentvolumeclaims,persistentvolumes,poddisruptionbudgets,pods,replicasets,replicationcontrollers,resourcequotas,services,statefulsets,storageclasses,volumeattachments"
+            - "--metric-annotations-allowlist=replicasets=[deployment.kubernetes.io/revision]"
+          securityContext:
+            {{- include "integrena-observability.containerSecurityContext" . | nindent 12 }}
+          ports:
+            - name: http-metrics
+              containerPort: 8080
+              protocol: TCP
+            - name: telemetry
+              containerPort: 8081
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: http-metrics
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: telemetry
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            {{- toYaml $ksm.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-kube-state-metrics
+  labels:
+    {{- include "integrena-observability.labels" . | nindent 4 }}
+    app.kubernetes.io/name: integrena-kube-state-metrics
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: integrena-kube-state-metrics
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  ports:
+    - name: http-metrics
+      port: 8080
+      targetPort: http-metrics
+      protocol: TCP
+    - name: telemetry
+      port: 8081
+      targetPort: telemetry
+      protocol: TCP
+{{- if .Values.security.enableNetworkPolicies }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-bulkhead-kube-state-metrics
+  labels:
+    {{- include "integrena-observability.labels" . | nindent 4 }}
+    integrena.io/bulkhead: observability
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: integrena-kube-state-metrics
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: integrena-otel-collector
+              app.kubernetes.io/instance: {{ .Release.Name }}
+      ports:
+        - protocol: TCP
+          port: 8080
+  egress:
+    {{- include "integrena-observability.netpol.egress.cidrs" (dict "cidrs" $otel.kubernetesApiEgressCidrs "ports" (list 443 6443)) | nindent 4 }}
+{{- end }}
+{{- end }}

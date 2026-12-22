@@ -6,16 +6,20 @@ import os
 import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from enum import StrEnum
 from pathlib import Path
 
-from observability.scripts._spec_parsing import (
-    load_json_object,
-    require_non_empty_str,
-    require_number,
-    require_positive_int,
+from observability.scripts._alert_specs import (
+    DEFAULT_ALERTS_FILE,
+    DEFAULT_RETENTION_FILE,
+    AlertOperator,
+    AlertRuleSpec,
+    AlertSeverity,
+    RetentionPolicySpec,
+    load_alert_specs,
+    load_retention_specs,
 )
 from observability.scripts.openobserve_http import (
+    HttpResponse,
     OpenObserveConnectionConfig,
     OpenObserveHttpTransport,
     ProvisionAction,
@@ -25,58 +29,24 @@ from observability.scripts.openobserve_http import (
     raise_for_status,
 )
 
-_OBS_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_ALERTS_FILE = _OBS_ROOT / "alerts" / "utility_cell_alerts.json"
-DEFAULT_RETENTION_FILE = _OBS_ROOT / "retention" / "stream_retention.json"
+__all__ = [
+    "DEFAULT_ALERTS_FILE",
+    "DEFAULT_RETENTION_FILE",
+    "ENV_ALERT_WEBHOOK_URL",
+    "AlertOperator",
+    "AlertProvisionSummary",
+    "AlertRuleSpec",
+    "AlertSeverity",
+    "RetentionPolicySpec",
+    "load_alert_specs",
+    "load_retention_specs",
+    "main",
+    "provision_alerts_and_retention",
+]
 
 ENV_ALERT_WEBHOOK_URL = "OPENOBSERVE_ALERT_WEBHOOK_URL"
 _DEFAULT_TEMPLATE_NAME = "o2_default_content"
 _HTTP_NOT_FOUND = 404
-
-
-class AlertOperator(StrEnum):
-    """Supported OpenObserve PromQL alert comparison operators."""
-
-    GT = ">"
-    GTE = ">="
-    LT = "<"
-    LTE = "<="
-    EQ = "="
-    NEQ = "!="
-
-
-class AlertSeverity(StrEnum):
-    """Supported operational alert severity tiers."""
-
-    INFO = "info"
-    WARNING = "warning"
-    CRITICAL = "critical"
-
-
-@dataclass(frozen=True)
-class AlertRuleSpec:
-    """Typed declarative OpenObserve scheduled PromQL alert rule."""
-
-    name: str
-    component: str
-    severity: AlertSeverity
-    stream_name: str
-    promql: str
-    operator: AlertOperator
-    threshold: float
-    period_minutes: int
-    silence_minutes: int
-    description: str
-    remediation_hint: str
-
-
-@dataclass(frozen=True)
-class RetentionPolicySpec:
-    """Typed OpenObserve per-stream retention policy."""
-
-    stream_name: str
-    stream_type: StreamType
-    retention_days: int
 
 
 @dataclass(frozen=True)
@@ -87,59 +57,20 @@ class AlertProvisionSummary:
     alerts_created: int
     alerts_updated: int
     retention_applied: int
+    alerts_skipped: int = 0
 
 
-def load_alert_specs(alerts_file: Path = DEFAULT_ALERTS_FILE) -> tuple[str, tuple[AlertRuleSpec, ...]]:
-    """Parse and validate declarative alert rules from ``alerts_file``."""
-    raw = load_json_object(alerts_file)
-    dest_name = require_non_empty_str(raw, "destinationName", str(alerts_file))
-    raw_alerts = raw.get("alerts")
-    if not isinstance(raw_alerts, list) or not raw_alerts:
-        raise ValueError(f"{alerts_file} must declare a non-empty 'alerts' list.")
-
-    specs: list[AlertRuleSpec] = []
-    for idx, entry in enumerate(raw_alerts):
-        ctx = f"{alerts_file}.alerts[{idx}]"
-        if not isinstance(entry, dict):
-            raise TypeError(f"{ctx} must be an object.")
-        specs.append(
-            AlertRuleSpec(
-                name=require_non_empty_str(entry, "name", ctx),
-                component=require_non_empty_str(entry, "component", ctx),
-                severity=AlertSeverity(require_non_empty_str(entry, "severity", ctx)),
-                stream_name=require_non_empty_str(entry, "streamName", ctx),
-                promql=require_non_empty_str(entry, "promql", ctx),
-                operator=AlertOperator(require_non_empty_str(entry, "operator", ctx)),
-                threshold=require_number(entry, "threshold", ctx),
-                period_minutes=require_positive_int(entry, "periodMinutes", ctx),
-                silence_minutes=require_positive_int(entry, "silenceMinutes", ctx),
-                description=require_non_empty_str(entry, "description", ctx),
-                remediation_hint=require_non_empty_str(entry, "remediationHint", ctx),
-            )
-        )
-    return dest_name, tuple(specs)
-
-
-def load_retention_specs(retention_file: Path = DEFAULT_RETENTION_FILE) -> tuple[RetentionPolicySpec, ...]:
-    """Parse and validate per-stream retention policies."""
-    raw = load_json_object(retention_file)
-    raw_policies = raw.get("policies")
-    if not isinstance(raw_policies, list) or not raw_policies:
-        raise ValueError(f"{retention_file} must declare a non-empty 'policies' list.")
-
-    policies: list[RetentionPolicySpec] = []
-    for idx, entry in enumerate(raw_policies):
-        ctx = f"{retention_file}.policies[{idx}]"
-        if not isinstance(entry, dict):
-            raise TypeError(f"{ctx} must be an object.")
-        policies.append(
-            RetentionPolicySpec(
-                stream_name=require_non_empty_str(entry, "streamName", ctx),
-                stream_type=StreamType(require_non_empty_str(entry, "streamType", ctx)),
-                retention_days=require_positive_int(entry, "retentionDays", ctx),
-            )
-        )
-    return tuple(policies)
+def _is_missing_stream_not_found(resp: HttpResponse) -> bool:
+    """Return True only when OpenObserve rejects with 404 for a Day-0 missing stream."""
+    if resp.status_code != _HTTP_NOT_FOUND:
+        return False
+    if isinstance(resp.body, dict):
+        message = resp.body.get("message")
+        if isinstance(message, str) and "stream" in message.lower():
+            return True
+    elif isinstance(resp.body, str) and "stream" in resp.body.lower():
+        return True
+    return False
 
 
 def _compile_alert_payload(spec: AlertRuleSpec, *, destinations: list[str]) -> dict[str, object]:
@@ -244,7 +175,7 @@ def _reconcile_alert_rules(
     *,
     alert_specs: Sequence[AlertRuleSpec],
     destinations: list[str],
-) -> tuple[int, int]:
+) -> tuple[int, int, int]:
     alerts_base = f"{config.base_url}/api/v2/{config.encoded_org()}/alerts"
     list_resp = http.request("GET", alerts_base, headers=headers)
     raise_for_status("GET", alerts_base, list_resp)
@@ -252,19 +183,32 @@ def _reconcile_alert_rules(
 
     created = 0
     updated = 0
+    skipped = 0
     for spec in alert_specs:
         payload = _compile_alert_payload(spec, destinations=destinations)
         existing_id = existing.get(spec.name)
         if existing_id is not None:
             update_url = f"{alerts_base}/{encode_path_segment(existing_id)}"
             resp = http.request("PUT", update_url, headers=headers, json_body=payload)
+            if _is_missing_stream_not_found(resp):
+                sys.stderr.write(
+                    f"[openobserve] deferred alert '{spec.name}' (stream '{spec.stream_name}' not yet created)\n"
+                )
+                skipped += 1
+                continue
             raise_for_status("PUT", update_url, resp)
             updated += 1
         else:
             resp = http.request("POST", alerts_base, headers=headers, json_body=payload)
+            if _is_missing_stream_not_found(resp):
+                sys.stderr.write(
+                    f"[openobserve] deferred alert '{spec.name}' (stream '{spec.stream_name}' not yet created)\n"
+                )
+                skipped += 1
+                continue
             raise_for_status("POST", alerts_base, resp)
             created += 1
-    return created, updated
+    return created, updated, skipped
 
 
 def _reconcile_stream_retention(
@@ -286,7 +230,10 @@ def _reconcile_stream_retention(
             params={"type": policy.stream_type.value},
             json_body={"data_retention": policy.retention_days},
         )
-        if resp.status_code == _HTTP_NOT_FOUND:
+        if _is_missing_stream_not_found(resp):
+            sys.stderr.write(
+                f"[openobserve] deferred retention for stream '{policy.stream_name}' (stream not yet created)\n"
+            )
             continue
         raise_for_status("PUT", settings_url, resp)
         applied += 1
@@ -310,7 +257,7 @@ def provision_alerts_and_retention(
     dest_action, active_destinations = _reconcile_destination(
         http, config, headers, dest_name=dest_name, webhook_url=webhook_url
     )
-    created, updated = _reconcile_alert_rules(
+    created, updated, skipped = _reconcile_alert_rules(
         http, config, headers, alert_specs=alert_specs, destinations=active_destinations
     )
     retention_applied = _reconcile_stream_retention(http, config, headers, retention_specs=retention_specs)
@@ -319,6 +266,7 @@ def provision_alerts_and_retention(
         alerts_created=created,
         alerts_updated=updated,
         retention_applied=retention_applied,
+        alerts_skipped=skipped,
     )
 
 
@@ -329,6 +277,7 @@ def main(environ: Mapping[str, str] | None = None) -> int:
     sys.stdout.write(
         "[openobserve] alerts provisioned: "
         f"created={summary.alerts_created} updated={summary.alerts_updated} "
+        f"skipped={summary.alerts_skipped} "
         f"destination={summary.destination_action.value} retention_applied={summary.retention_applied}\n"
     )
     return 0

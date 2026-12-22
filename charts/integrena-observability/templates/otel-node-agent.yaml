@@ -1,0 +1,144 @@
+{{- if and .Values.otelCollector.enabled .Values.otelCollector.nodeAgent.enabled }}
+{{- $otel := .Values.otelCollector }}
+{{- $agent := $otel.nodeAgent }}
+{{- if and (not .Values.openobserve.enabled) (not $otel.openobserveEndpoint) }}
+{{- fail "otelCollector.openobserveEndpoint is required when openobserve.enabled=false (agent mode)" }}
+{{- end }}
+{{- $renderedConfig := include "integrena-observability.otelNodeAgentConfig" . }}
+# Per-node DaemonSet for kubeletstats and optional host /var/log/pods tailing in dedicated observability namespace.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-otel-node-agent-config
+  labels:
+    {{- include "integrena-observability.labels" . | nindent 4 }}
+data:
+  config.yaml: |
+    {{- $renderedConfig | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: {{ .Release.Name }}-otel-node-agent
+  labels:
+    {{- include "integrena-observability.labels" . | nindent 4 }}
+    app.kubernetes.io/name: integrena-otel-node-agent
+    integrena.io/bulkhead: observability
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: integrena-otel-node-agent
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        {{- include "integrena-observability.labels" . | nindent 8 }}
+        app.kubernetes.io/name: integrena-otel-node-agent
+        integrena.io/bulkhead: observability
+      annotations:
+        checksum/config: {{ $renderedConfig | sha256sum }}
+    spec:
+      serviceAccountName: {{ .Release.Name }}-otel-collector
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+        - key: node-role.kubernetes.io/master
+          operator: Exists
+          effect: NoSchedule
+      {{- include "integrena-observability.imagePullSecrets" . | nindent 6 }}
+      securityContext:
+        {{- include "integrena-observability.podSecurityContext" . | nindent 8 }}
+      containers:
+        - name: otel-node-agent
+          image: {{ include "integrena-observability.image" (dict "registry" .Values.global.imageRegistry "airgapMirror" .Values.global.airgapMirrorRegistry "image" $otel.image) | quote }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          args: ["--config=/etc/otelcol-contrib/config.yaml"]
+          securityContext:
+            {{- include "integrena-observability.containerSecurityContext" . | nindent 12 }}
+          ports:
+            - name: health
+              containerPort: 13133
+              protocol: TCP
+          env:
+            - name: K8S_NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: K8S_NODE_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
+            - name: OPENOBSERVE_BASIC_AUTH
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $otel.basicAuthSecretName | quote }}
+                  key: basic_auth
+          readinessProbe:
+            httpGet:
+              path: /
+              port: health
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: health
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          resources:
+            {{- toYaml $agent.resources | nindent 12 }}
+          volumeMounts:
+            - name: otel-node-config
+              mountPath: /etc/otelcol-contrib
+              readOnly: true
+            {{- if $agent.enableHostPodLogs }}
+            - name: varlogpods
+              mountPath: /var/log/pods
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: otel-node-config
+          configMap:
+            name: {{ .Release.Name }}-otel-node-agent-config
+        {{- if $agent.enableHostPodLogs }}
+        - name: varlogpods
+          hostPath:
+            path: /var/log/pods
+        {{- end }}
+{{- if .Values.security.enableNetworkPolicies }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-bulkhead-otel-node-agent
+  labels:
+    {{- include "integrena-observability.labels" . | nindent 4 }}
+    integrena.io/bulkhead: observability
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: integrena-otel-node-agent
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: integrena-openobserve
+              app.kubernetes.io/instance: {{ .Release.Name }}
+        {{- range $otel.openobserveEgressCidrs }}
+        - ipBlock:
+            cidr: {{ . | quote }}
+        {{- end }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.openobserve.servicePort }}
+        - protocol: TCP
+          port: {{ .Values.openobserve.grpcPort }}
+        - protocol: TCP
+          port: 443
+    {{- include "integrena-observability.netpol.egress.cidrs" (dict "cidrs" $otel.kubernetesApiEgressCidrs "ports" (list 443 6443 10250)) | nindent 4 }}
+{{- end }}
+{{- end }}

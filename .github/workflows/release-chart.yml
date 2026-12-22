@@ -1,4 +1,4 @@
-name: Release OCI Helm Chart
+name: Release OCI Helm Charts
 
 on:
   push:
@@ -11,8 +11,12 @@ permissions:
 
 jobs:
   publish-oci-chart:
-    name: Package, Push & Cosign Sign integrena-cell OCI Chart
+    name: Package, Push & Cosign Sign ${{ matrix.chart }} OCI Chart
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        chart: [integrena-cell, integrena-observability]
     permissions:
       contents: read
       packages: write
@@ -28,11 +32,11 @@ jobs:
 
       - uses: sigstore/cosign-installer@v3
 
-      - name: Lint and package integrena-cell Helm chart
+      - name: Lint and package ${{ matrix.chart }} Helm chart
         run: |
-          helm lint --strict charts/integrena-cell
+          helm lint --strict "charts/${{ matrix.chart }}"
           mkdir -p dist
-          helm package charts/integrena-cell --destination dist
+          helm package "charts/${{ matrix.chart }}" --destination dist
 
       # Single credential store shared by both `helm push` and `cosign sign/verify` (auto-logout in post-job).
       - name: Log in to GHCR OCI registry
@@ -45,12 +49,14 @@ jobs:
       - name: Push OCI Helm chart and capture digest
         id: push
         shell: bash
+        env:
+          CHART_NAME: ${{ matrix.chart }}
         run: |
           set -euo pipefail
           shopt -s nullglob
-          charts=(dist/integrena-cell-*.tgz)
+          charts=("dist/${CHART_NAME}"-*.tgz)
           if (( ${#charts[@]} != 1 )); then
-            echo "ERROR: expected exactly 1 packaged chart archive, found ${#charts[@]}" >&2
+            echo "ERROR: expected exactly 1 packaged chart archive for ${CHART_NAME}, found ${#charts[@]}" >&2
             exit 1
           fi
           CHART_TGZ="${charts[0]}"
@@ -59,17 +65,18 @@ jobs:
           echo "${OUT}"
           DIGEST="$(printf '%s\n' "${OUT}" | awk '/Digest:/ {print $2}')"
           [[ -n "${DIGEST}" ]] || { echo "ERROR: failed to parse OCI digest from helm push output" >&2; exit 1; }
-          VERSION="$(basename "${CHART_TGZ}" .tgz | sed 's/integrena-cell-//')"
+          VERSION="$(basename "${CHART_TGZ}" .tgz | sed "s/^${CHART_NAME}-//")"
           echo "digest=${DIGEST}" >> "${GITHUB_OUTPUT}"
           echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
 
       - name: Sign and verify OCI Helm chart digest with Cosign OIDC
         shell: bash
         env:
+          CHART_NAME: ${{ matrix.chart }}
           CHART_DIGEST: ${{ steps.push.outputs.digest }}
         run: |
           set -euo pipefail
-          CHART_REF="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts/integrena-cell@${CHART_DIGEST}"
+          CHART_REF="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts/${CHART_NAME}@${CHART_DIGEST}"
           cosign sign --yes "${CHART_REF}"
           cosign verify \
             --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \

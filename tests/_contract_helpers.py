@@ -9,6 +9,7 @@ import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CHART_DIR = REPO_ROOT / "charts" / "integrena-cell"
+OBS_CHART_DIR = REPO_ROOT / "charts" / "integrena-observability"
 PROVIDERS_DIR = REPO_ROOT / "providers"
 ARGOCD_DIR = REPO_ROOT / "gitops" / "argocd"
 AIRGAP_DIR = REPO_ROOT / "airgap-bundle"

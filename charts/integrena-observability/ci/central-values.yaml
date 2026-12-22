@@ -1,0 +1,58 @@
+# CI Profile: Central Ops Management Cluster (OpenObserve HA + Keycloak OIDC OAuth2 Proxy + Provisioner PostSync Job)
+global:
+  utilityId: "integrena-ops"
+  env: "prod"
+  clusterName: "integrena-ops-mgmt"
+  imageRegistry: "ghcr.io/integrena"
+
+openobserve:
+  enabled: true
+  mode: "cluster"
+  replicaCount: 2
+  minAvailable: 1
+  retentionDays: 30
+  cacheSizeLimit: "1Gi"
+  nats:
+    addr: "nats.integrena-platform.svc.cluster.local:4222"
+  image:
+    registry: "docker.io"
+    repository: openobserve/openobserve
+    tag: "v1.2.0"
+    digest: "sha256:4444444444444444444444444444444444444444444444444444444444444444"
+  s3:
+    endpoint: "https://s3.us-east-1.amazonaws.com"
+    bucket: "integrena-ops-observability"
+    region: "us-east-1"
+    provider: "s3"
+    forcePathStyle: false
+
+otelCollector:
+  enabled: false
+
+oauth2Proxy:
+  enabled: true
+  replicaCount: 2
+  minAvailable: 1
+  clientId: "integrena-observability"
+  oidcGroupsClaim: "groups"
+  allowedGroup: "/devops"
+  image:
+    registry: "quay.io"
+    repository: oauth2-proxy/oauth2-proxy
+    tag: "v7.8.1"
+    digest: "sha256:6666666666666666666666666666666666666666666666666666666666666666"
+  ingress:
+    enabled: true
+    className: "nginx"
+    host: "obs.integrena.internal"
+    tlsSecretName: "integrena-prod-obs-tls"
+
+provisioner:
+  enabled: true
+  useArgoPostSyncHook: true
+  org: "default"
+  image:
+    registry: ""
+    repository: integrena-observability-provisioner
+    tag: "0.2.0"
+    digest: "sha256:7777777777777777777777777777777777777777777777777777777777777777"

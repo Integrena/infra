@@ -1,13 +1,19 @@
-{{- if .Values.observability.openobserve.enabled }}
-{{- $o2 := .Values.observability.openobserve }}
-{{- $s3Bucket := required "observability.openobserve.s3.bucket is required when openobserve.enabled=true (stateless HA object storage law)" $o2.s3.bucket }}
-{{- $s3Endpoint := required "observability.openobserve.s3.endpoint is required when openobserve.enabled=true" $o2.s3.endpoint }}
+{{- if .Values.openobserve.enabled }}
+{{- $o2 := .Values.openobserve }}
+{{- $isCluster := eq $o2.mode "cluster" }}
+{{- $s3Bucket := required "openobserve.s3.bucket is required when openobserve.enabled=true (stateless object storage law)" $o2.s3.bucket }}
+{{- $s3Endpoint := required "openobserve.s3.endpoint is required when openobserve.enabled=true" $o2.s3.endpoint }}
+{{- if $isCluster }}
+{{- $_ := required "openobserve.nats.addr is required when openobserve.mode=cluster (OpenObserve HA requires NATS JetStream)" $o2.nats.addr }}
+{{- else if gt (int $o2.replicaCount) 1 }}
+{{- fail "openobserve.replicaCount must be 1 when openobserve.mode=single (use mode=cluster with Postgres + NATS for HA)" }}
+{{- end }}
 apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: {{ .Release.Name }}-openobserve
   labels:
-    {{- include "integrena-cell.labels" . | nindent 4 }}
+    {{- include "integrena-observability.labels" . | nindent 4 }}
     integrena.io/bulkhead: observability
 automountServiceAccountToken: false
 {{- if .Values.externalSecrets.enabled }}
@@ -17,7 +23,7 @@ kind: ExternalSecret
 metadata:
   name: {{ $o2.secretName }}
   labels:
-    {{- include "integrena-cell.labels" . | nindent 4 }}
+    {{- include "integrena-observability.labels" . | nindent 4 }}
     integrena.io/secret-scope: observability
   annotations:
     argocd.argoproj.io/sync-wave: "-2"
@@ -52,7 +58,7 @@ kind: Deployment
 metadata:
   name: {{ .Release.Name }}-openobserve
   labels:
-    {{- include "integrena-cell.labels" . | nindent 4 }}
+    {{- include "integrena-observability.labels" . | nindent 4 }}
     app.kubernetes.io/name: integrena-openobserve
     integrena.io/bulkhead: observability
 spec:
@@ -64,22 +70,22 @@ spec:
   template:
     metadata:
       labels:
-        {{- include "integrena-cell.labels" . | nindent 8 }}
+        {{- include "integrena-observability.labels" . | nindent 8 }}
         app.kubernetes.io/name: integrena-openobserve
         integrena.io/bulkhead: observability
     spec:
       serviceAccountName: {{ .Release.Name }}-openobserve
       automountServiceAccountToken: false
-      {{- include "integrena-cell.imagePullSecrets" . | nindent 6 }}
+      {{- include "integrena-observability.imagePullSecrets" . | nindent 6 }}
       securityContext:
-        {{- include "integrena-cell.podSecurityContext" . | nindent 8 }}
-      {{- include "integrena-cell.topologySpread" (dict "name" "integrena-openobserve" "instance" .Release.Name) | nindent 6 }}
+        {{- include "integrena-observability.podSecurityContext" . | nindent 8 }}
+      {{- include "integrena-observability.topologySpread" (dict "name" "integrena-openobserve" "instance" .Release.Name) | nindent 6 }}
       containers:
         - name: openobserve
-          image: {{ include "integrena-cell.image" (dict "registry" .Values.global.imageRegistry "airgapMirror" .Values.global.airgapMirrorRegistry "image" $o2.image) | quote }}
+          image: {{ include "integrena-observability.image" (dict "registry" .Values.global.imageRegistry "airgapMirror" .Values.global.airgapMirrorRegistry "image" $o2.image) | quote }}
           imagePullPolicy: {{ .Values.global.imagePullPolicy }}
           securityContext:
-            {{- include "integrena-cell.containerSecurityContext" . | nindent 12 }}
+            {{- include "integrena-observability.containerSecurityContext" . | nindent 12 }}
           ports:
             - name: http
               containerPort: {{ $o2.servicePort }}
@@ -88,18 +94,27 @@ spec:
               containerPort: {{ $o2.grpcPort }}
               protocol: TCP
           env:
+            {{- if $isCluster }}
             - name: ZO_LOCAL_MODE
               value: "false"
             - name: ZO_NODE_ROLE
               value: "all"
+            - name: ZO_META_STORE
+              value: "postgres"
+            - name: ZO_NATS_ADDR
+              value: {{ $o2.nats.addr | quote }}
+            {{- else }}
+            - name: ZO_LOCAL_MODE
+              value: "true"
+            - name: ZO_LOCAL_MODE_STORAGE
+              value: "s3"
+            {{- end }}
             - name: ZO_DATA_DIR
               value: "/tmp/openobserve-cache"
             - name: ZO_HTTP_PORT
               value: {{ $o2.servicePort | quote }}
             - name: ZO_GRPC_PORT
               value: {{ $o2.grpcPort | quote }}
-            - name: ZO_META_STORE
-              value: "postgres"
             - name: ZO_COMPACT_DATA_RETENTION_DAYS
               value: {{ $o2.retentionDays | quote }}
             - name: ZO_S3_PROVIDER
@@ -122,11 +137,13 @@ spec:
                 secretKeyRef:
                   name: {{ $o2.secretName | quote }}
                   key: root_user_password
+            {{- if $isCluster }}
             - name: ZO_META_POSTGRES_DSN
               valueFrom:
                 secretKeyRef:
                   name: {{ $o2.secretName | quote }}
                   key: meta_postgres_dsn
+            {{- end }}
             - name: ZO_S3_ACCESS_KEY
               valueFrom:
                 secretKeyRef:
@@ -166,7 +183,7 @@ kind: Service
 metadata:
   name: {{ .Release.Name }}-openobserve
   labels:
-    {{- include "integrena-cell.labels" . | nindent 4 }}
+    {{- include "integrena-observability.labels" . | nindent 4 }}
     app.kubernetes.io/name: integrena-openobserve
 spec:
   type: ClusterIP
@@ -189,7 +206,7 @@ kind: PodDisruptionBudget
 metadata:
   name: {{ .Release.Name }}-openobserve
   labels:
-    {{- include "integrena-cell.labels" . | nindent 4 }}
+    {{- include "integrena-observability.labels" . | nindent 4 }}
 spec:
   minAvailable: {{ $o2.minAvailable }}
   selector:
@@ -204,7 +221,7 @@ kind: NetworkPolicy
 metadata:
   name: {{ .Release.Name }}-bulkhead-openobserve
   labels:
-    {{- include "integrena-cell.labels" . | nindent 4 }}
+    {{- include "integrena-observability.labels" . | nindent 4 }}
     integrena.io/bulkhead: observability
 spec:
   podSelector:
@@ -252,7 +269,20 @@ spec:
           port: {{ $o2.servicePort }}
         - protocol: TCP
           port: {{ $o2.grpcPort }}
-    {{- include "integrena-cell.netpol.egress.postgres" . | nindent 4 }}
-    {{- include "integrena-cell.netpol.egress.objectStore" . | nindent 4 }}
+    {{- include "integrena-observability.netpol.egress.postgres" . | nindent 4 }}
+    {{- include "integrena-observability.netpol.egress.objectStore" . | nindent 4 }}
+    {{- if $isCluster }}
+    - to:
+        {{- range $o2.nats.egressCidrs }}
+        - ipBlock:
+            cidr: {{ . | quote }}
+        {{- end }}
+        - namespaceSelector:
+            matchLabels:
+              {{- toYaml .Values.security.platformNamespaceSelector | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: 4222
+    {{- end }}
 {{- end }}
 {{- end }}

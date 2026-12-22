@@ -1,0 +1,237 @@
+suite: Enterprise OpenObserve, OTel Collector, Node Agent, KSM, OAuth2 Proxy, and Provisioner Stack
+templates:
+  - network-policy-base.yaml
+  - openobserve.yaml
+  - otel-collector.yaml
+  - otel-node-agent.yaml
+  - kube-state-metrics.yaml
+  - oauth2-proxy.yaml
+  - provisioner-job.yaml
+tests:
+  - it: enforces default-deny and cluster DNS egress in observability namespace
+    template: network-policy-base.yaml
+    asserts:
+      - hasDocuments:
+          count: 2
+      - isKind:
+          of: NetworkPolicy
+        documentIndex: 0
+      - equal:
+          path: spec.policyTypes
+          value:
+            - Ingress
+            - Egress
+        documentIndex: 0
+
+  - it: renders HA OpenObserve with stateless S3+Postgres storage, bounded cache, and peer NetworkPolicy
+    template: openobserve.yaml
+    set:
+      openobserve.enabled: true
+      openobserve.mode: "cluster"
+      openobserve.nats.addr: "nats.integrena-platform.svc.cluster.local:4222"
+      openobserve.s3.bucket: "utility-obs"
+      openobserve.s3.endpoint: "https://s3.us-east-1.amazonaws.com"
+    asserts:
+      - isKind:
+          of: Deployment
+        documentIndex: 2
+      - equal:
+          path: spec.template.spec.volumes[0].emptyDir.sizeLimit
+          value: "1Gi"
+        documentIndex: 2
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+        documentIndex: 2
+      - isKind:
+          of: NetworkPolicy
+        documentIndex: 5
+      - contains:
+          path: spec.egress[0].to
+          content:
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: integrena-openobserve
+                app.kubernetes.io/instance: RELEASE-NAME
+        documentIndex: 5
+
+  - it: fails fast when OpenObserve single mode requests multiple replicas
+    template: openobserve.yaml
+    set:
+      openobserve.enabled: true
+      openobserve.mode: "single"
+      openobserve.replicaCount: 2
+      openobserve.s3.bucket: "utility-obs"
+      openobserve.s3.endpoint: "https://s3.us-east-1.amazonaws.com"
+    asserts:
+      - failedTemplate:
+          errorPattern: "openobserve.replicaCount must be 1 when openobserve.mode=single"
+
+  - it: renders OTel Collector as Restricted-PSS Deployment with read-only RBAC, k8sobjects, and kube-state-metrics scrape
+    template: otel-collector.yaml
+    set:
+      otelCollector.enabled: true
+      otelCollector.openobserveEndpoint: "https://obs.utility.internal/api/default"
+      kubeStateMetrics.enabled: true
+    asserts:
+      - isKind:
+          of: ClusterRole
+        documentIndex: 1
+      - contains:
+          path: rules
+          content:
+            apiGroups: ["events.k8s.io"]
+            resources: ["events"]
+            verbs: ["get", "list", "watch"]
+        documentIndex: 1
+      - isKind:
+          of: ConfigMap
+        documentIndex: 4
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: "job_name: kube-state-metrics"
+        documentIndex: 4
+      - notMatchRegex:
+          path: data["config.yaml"]
+          pattern: "k8s_cluster:"
+        documentIndex: 4
+      - isKind:
+          of: Deployment
+        documentIndex: 5
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.runAsNonRoot
+          value: true
+        documentIndex: 5
+      - isKind:
+          of: NetworkPolicy
+        documentIndex: 7
+
+  - it: fails fast when OTel Collector scales above 1 replica with cluster scraping enabled
+    template: otel-collector.yaml
+    set:
+      otelCollector.enabled: true
+      otelCollector.replicaCount: 2
+      otelCollector.openobserveEndpoint: "https://obs.utility.internal/api/default"
+      otelCollector.enableKubernetesMetrics: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "otelCollector.replicaCount must be 1"
+
+  - it: fails fast when OTel Collector runs in agent mode without openobserveEndpoint
+    template: otel-collector.yaml
+    set:
+      otelCollector.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "otelCollector.openobserveEndpoint is required"
+
+  - it: renders OTel Node Agent DaemonSet with Restricted PSS, kubeletstats, and zero hostPath by default
+    template: otel-node-agent.yaml
+    set:
+      otelCollector.enabled: true
+      otelCollector.openobserveEndpoint: "https://obs.utility.internal/api/default"
+      otelCollector.nodeAgent.enabled: true
+    asserts:
+      - isKind:
+          of: ConfigMap
+        documentIndex: 0
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: "kubeletstats:"
+        documentIndex: 0
+      - isKind:
+          of: DaemonSet
+        documentIndex: 1
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+        documentIndex: 1
+      - lengthEqual:
+          path: spec.template.spec.volumes
+          count: 1
+        documentIndex: 1
+      - isKind:
+          of: NetworkPolicy
+        documentIndex: 2
+
+  - it: renders kube-state-metrics with Restricted PSS, zero secrets RBAC, and strict NetworkPolicy
+    template: kube-state-metrics.yaml
+    set:
+      kubeStateMetrics.enabled: true
+    asserts:
+      - isKind:
+          of: ClusterRole
+        documentIndex: 1
+      - notContains:
+          path: rules[0].resources
+          content: secrets
+        documentIndex: 1
+      - isKind:
+          of: Deployment
+        documentIndex: 3
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+        documentIndex: 3
+      - isKind:
+          of: NetworkPolicy
+        documentIndex: 5
+      - equal:
+          path: spec.ingress[0].ports[0].port
+          value: 8080
+        documentIndex: 5
+
+  - it: renders OAuth2 Proxy with reverse-proxy flag, OIDC group claim, and TLS-only Ingress
+    template: oauth2-proxy.yaml
+    set:
+      openobserve.enabled: true
+      oauth2Proxy.enabled: true
+      oauth2Proxy.ingress.enabled: true
+    asserts:
+      - isKind:
+          of: Deployment
+        documentIndex: 2
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: "--reverse-proxy=true"
+        documentIndex: 2
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: "--oidc-groups-claim=groups"
+        documentIndex: 2
+      - isKind:
+          of: Ingress
+        documentIndex: 5
+      - equal:
+          path: spec.tls[0].secretName
+          value: "integrena-obs-tls"
+        documentIndex: 5
+
+  - it: renders Provisioner as ArgoCD PostSync Job with Restricted PSS and zero-trust NetworkPolicy
+    template: provisioner-job.yaml
+    set:
+      provisioner.enabled: true
+      provisioner.openobserveEndpoint: "https://obs.utility.internal"
+      provisioner.openobserveEgressCidrs:
+        - "10.20.0.0/16"
+    asserts:
+      - isKind:
+          of: Job
+        documentIndex: 1
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/hook"]
+          value: PostSync
+        documentIndex: 1
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+        documentIndex: 1
+      - isKind:
+          of: NetworkPolicy
+        documentIndex: 2
+      - contains:
+          path: spec.egress[0].to
+          content:
+            ipBlock:
+              cidr: "10.20.0.0/16"
+        documentIndex: 2
