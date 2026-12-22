@@ -185,6 +185,10 @@ tests:
     template: oauth2-proxy.yaml
     set:
       openobserve.enabled: true
+      openobserve.mode: "cluster"
+      openobserve.nats.addr: "nats.integrena-platform.svc.cluster.local:4222"
+      openobserve.s3.bucket: "utility-obs"
+      openobserve.s3.endpoint: "https://s3.us-east-1.amazonaws.com"
       oauth2Proxy.enabled: true
       oauth2Proxy.ingress.enabled: true
     asserts:
