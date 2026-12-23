@@ -1,0 +1,20 @@
+name: Install kubeconform (SHA-256 Verified)
+description: Download and install kubeconform v0.6.7 verified against an inline pinned SHA-256 digest.
+
+runs:
+  using: composite
+  steps:
+    - name: Install kubeconform v0.6.7 (SHA-256 verified)
+      shell: bash
+      run: |
+        set -euo pipefail
+        VERSION="v0.6.7"
+        TARBALL="${RUNNER_TEMP}/kubeconform-linux-amd64.tar.gz"
+        EXPECTED_SHA="95f14e87aa28c09d5941f11bd024c1d02fdc0303ccaa23f61cef67bc92619d73"
+        curl -fsSL -o "${TARBALL}" "https://github.com/yannh/kubeconform/releases/download/${VERSION}/kubeconform-linux-amd64.tar.gz"
+        echo "${EXPECTED_SHA}  ${TARBALL}" | sha256sum -c -
+        mkdir -p "${RUNNER_TEMP}/kubeconform-bin"
+        tar -xz -C "${RUNNER_TEMP}/kubeconform-bin" -f "${TARBALL}" kubeconform
+        rm -f "${TARBALL}"
+        echo "${RUNNER_TEMP}/kubeconform-bin" >> "${GITHUB_PATH}"
+        "${RUNNER_TEMP}/kubeconform-bin/kubeconform" -v

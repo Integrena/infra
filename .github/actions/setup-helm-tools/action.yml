@@ -1,0 +1,29 @@
+name: Setup Helm Toolchain
+description: Install pinned Helm v3.17.0 with optional helm-unittest v0.7.1 and SHA-256-verified kubeconform v0.6.7.
+
+inputs:
+  with-unittest:
+    description: Install helm-unittest plugin
+    required: false
+    default: "true"
+  with-kubeconform:
+    description: Install SHA-256-verified kubeconform binary
+    required: false
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - name: Setup Helm v3.17.0
+      uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4
+      with:
+        version: "v3.17.0"
+
+    - name: Install helm-unittest v0.7.1
+      if: inputs.with-unittest == 'true'
+      shell: bash
+      run: helm plugin install https://github.com/helm-unittest/helm-unittest.git --version v0.7.1
+
+    - name: Install kubeconform v0.6.7 (SHA-256 verified)
+      if: inputs.with-kubeconform == 'true'
+      uses: ./.github/actions/install-kubeconform

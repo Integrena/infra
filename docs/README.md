@@ -12,6 +12,8 @@ Single source of truth for **Cloud Infrastructure**, **Kubernetes & Helm Operati
 |---|---|
 | [`architecture/utility-cell-security-and-isolation.md`](./architecture/utility-cell-security-and-isolation.md) | Single-Tenant Utility Cell K8s/Helm design, NERC CIP network/encryption/DR, OTel observability & security boundaries |
 | [`architecture/cloud-agnostic-and-onprem-deployment.md`](./architecture/cloud-agnostic-and-onprem-deployment.md) | Zero-cloud-lock-in Open Wire Protocol stack (EKS/AKS/GKE/OKE/OpenShift/RKE2), S3/MinIO, Polaris, SFTPGo, ESO/Vault, Keycloak & Air-Gapped deployment |
+| [`architecture/cicd-standard.md`](./architecture/cicd-standard.md) | Organization-wide CI/CD standard governing all 4 Integrena repositories (change gating, SLSA supply chain, toolchains, quota safety) |
+| [`architecture/cicd-architecture.md`](./architecture/cicd-architecture.md) | `Integrena/infra` CI/CD workflow DAG, path filters, 3-stage chart & provisioner releases, and security audits |
 | [`sizing-and-cost/utility-tiers-and-oci-cost-model.md`](./sizing-and-cost/utility-tiers-and-oci-cost-model.md) | Utility T-shirt sizing tiers, compute/storage profiles, and OCI cost model |
 
 ## Related Platform & Chart Sources

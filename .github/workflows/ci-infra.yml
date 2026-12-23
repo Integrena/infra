@@ -10,63 +10,215 @@ on:
 permissions:
   contents: read
 
+env:
+  TOFU_VERSION: "1.10.0"
+  UV_VERSION: "0.11.24"
+  PYTHON_VERSION: "3.13"
+  CRDS_CATALOG_URL: "https://raw.githubusercontent.com/datreeio/CRDs-catalog/949aa8790a8382b195262b7b0655f7c91989fb62/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json"
+
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: infra-ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  helm-lint:
-    name: helm-lint
+  changes:
+    name: Detect Changed Infrastructure Domains
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      workflows: ${{ steps.resolve.outputs.workflows }}
+      docs: ${{ steps.resolve.outputs.docs }}
+      helm: ${{ steps.resolve.outputs.helm }}
+      observability: ${{ steps.resolve.outputs.observability }}
+      contracts: ${{ steps.resolve.outputs.contracts }}
+      provider_matrix: ${{ steps.resolve.outputs.provider_matrix }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
 
-      - uses: azure/setup-helm@v4
+      - name: Detect changed paths on pull requests
+        if: github.event_name == 'pull_request'
+        id: filter
+        uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3
         with:
-          version: "v3.17.0"
+          filters: |
+            ci_config:
+              - '.github/workflows/ci-infra.yml'
+              - '.github/actions/**'
+              - 'scripts/ci/**'
+              - 'pyproject.toml'
+              - 'uv.lock'
+            workflows:
+              - '.github/workflows/**'
+              - '.github/actions/**'
+            docs:
+              - 'docs/**'
+              - '*.md'
+              - '**/README.md'
+            charts:
+              - 'charts/**'
+            observability:
+              - 'observability/**'
+            provider_aws:
+              - 'providers/aws/**'
+            provider_azure:
+              - 'providers/azure/**'
+            provider_gcp:
+              - 'providers/gcp/**'
+            provider_oci:
+              - 'providers/oci/**'
+            provider_onprem:
+              - 'providers/onprem/**'
+            gitops_airgap:
+              - 'gitops/**'
+              - 'airgap-bundle/**'
+              - 'tests/**'
+              - 'scripts/**'
+              - 'pyproject.toml'
+              - 'uv.lock'
 
-      - name: Install helm-unittest plugin
-        run: helm plugin install https://github.com/helm-unittest/helm-unittest.git --version v0.7.1
-
-      - name: Install kubeconform (SHA-256 verified)
+      - name: Resolve final domain and OpenTofu provider matrix outputs
+        id: resolve
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          F_CI_CONFIG: ${{ steps.filter.outputs.ci_config }}
+          F_WORKFLOWS: ${{ steps.filter.outputs.workflows }}
+          F_DOCS: ${{ steps.filter.outputs.docs }}
+          F_CHARTS: ${{ steps.filter.outputs.charts }}
+          F_OBS: ${{ steps.filter.outputs.observability }}
+          F_AWS: ${{ steps.filter.outputs.provider_aws }}
+          F_AZURE: ${{ steps.filter.outputs.provider_azure }}
+          F_GCP: ${{ steps.filter.outputs.provider_gcp }}
+          F_OCI: ${{ steps.filter.outputs.provider_oci }}
+          F_ONPREM: ${{ steps.filter.outputs.provider_onprem }}
+          F_GITOPS: ${{ steps.filter.outputs.gitops_airgap }}
         run: |
-          curl -sSL -o /tmp/kubeconform.tar.gz https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz
-          echo "95f14e87aa28c09d5941f11bd024c1d02fdc0303ccaa23f61cef67bc92619d73  /tmp/kubeconform.tar.gz" | sha256sum -c -
-          tar -xz -C /usr/local/bin -f /tmp/kubeconform.tar.gz kubeconform
+          set -euo pipefail
+          if [[ "${EVENT_NAME}" != "pull_request" || "${F_CI_CONFIG}" == "true" ]]; then
+            WORKFLOWS="true"
+            DOCS="true"
+            HELM="true"
+            OBS="true"
+            CONTRACTS="true"
+            PROVIDERS='["aws","azure","gcp","oci","onprem"]'
+          else
+            WORKFLOWS="${F_WORKFLOWS:-false}"
+            DOCS="${F_DOCS:-false}"
+            OBS="${F_OBS:-false}"
+            HELM="false"
+            if [[ "${F_CHARTS}" == "true" ]]; then
+              HELM="true"
+            fi
 
-      - name: Strict lint integrena-cell and integrena-observability Helm charts across all profiles
-        run: |
-          helm lint --strict charts/integrena-cell
-          helm lint --strict charts/integrena-cell -f charts/integrena-cell/ci/dev-values.yaml
-          helm lint --strict charts/integrena-cell -f charts/integrena-cell/ci/prod-values.yaml
-          helm lint --strict charts/integrena-cell -f charts/integrena-cell/ci/onprem-values.yaml
-          helm lint --strict charts/integrena-observability
-          helm lint --strict charts/integrena-observability -f charts/integrena-observability/ci/agent-values.yaml
-          helm lint --strict charts/integrena-observability -f charts/integrena-observability/ci/central-values.yaml
-          helm lint --strict charts/integrena-observability -f charts/integrena-observability/ci/standalone-values.yaml
+            PROVIDERS="$(jq -cn \
+              --arg aws "${F_AWS:-false}" \
+              --arg azure "${F_AZURE:-false}" \
+              --arg gcp "${F_GCP:-false}" \
+              --arg oci "${F_OCI:-false}" \
+              --arg onprem "${F_ONPREM:-false}" \
+              '[]
+              + (if $aws == "true" then ["aws"] else [] end)
+              + (if $azure == "true" then ["azure"] else [] end)
+              + (if $gcp == "true" then ["gcp"] else [] end)
+              + (if $oci == "true" then ["oci"] else [] end)
+              + (if $onprem == "true" then ["onprem"] else [] end)')"
 
-      - name: Run Helm unit tests (PSS, Bulkheads, ESO, PreSync, KEDA, Observability)
-        run: |
-          helm unittest --strict charts/integrena-cell
-          helm unittest --strict charts/integrena-observability
+            CONTRACTS="false"
+            if [[ "${HELM}" == "true" || "${OBS}" == "true" || "${F_GITOPS}" == "true" || "${PROVIDERS}" != "[]" ]]; then
+              CONTRACTS="true"
+            fi
+          fi
 
-      - name: Render and validate Kubernetes + CRD manifests with kubeconform
+          {
+            echo "workflows=${WORKFLOWS}"
+            echo "docs=${DOCS}"
+            echo "helm=${HELM}"
+            echo "observability=${OBS}"
+            echo "contracts=${CONTRACTS}"
+            echo "provider_matrix=${PROVIDERS}"
+          } >> "${GITHUB_OUTPUT}"
+
+          echo "Resolved Infra CI routing: workflows=${WORKFLOWS} docs=${DOCS} helm=${HELM} obs=${OBS} contracts=${CONTRACTS} providers=${PROVIDERS}"
+
+  actionlint:
+    name: Validate GitHub Actions Workflows
+    needs: [changes]
+    if: needs.changes.outputs.workflows == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Run actionlint
+        uses: ./.github/actions/actionlint
+
+  docs-check:
+    name: Documentation Links & Hygiene
+    needs: [changes]
+    if: needs.changes.outputs.docs == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Run documentation check
+        uses: ./.github/actions/docs-check
+
+  secret-scan:
+    name: Secret Scan (Trivy)
+    needs: [changes]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Scan repository filesystem for leaked secrets
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: secret
+          format: table
+          exit-code: "1"
+          severity: HIGH,CRITICAL
+
+  helm-lint:
+    name: helm-lint
+    needs: [changes]
+    if: needs.changes.outputs.helm == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Helm, helm-unittest & kubeconform
+        uses: ./.github/actions/setup-helm-tools
+
+      - name: Strict lint, unittest, render all Helm chart profiles, and validate with kubeconform
         run: |
-          mkdir -p /tmp/rendered
-          helm template default-cell charts/integrena-cell > /tmp/rendered/default.yaml
-          helm template dev-cell charts/integrena-cell -f charts/integrena-cell/ci/dev-values.yaml > /tmp/rendered/dev.yaml
-          helm template prod-cell charts/integrena-cell -f charts/integrena-cell/ci/prod-values.yaml > /tmp/rendered/prod.yaml
-          helm template onprem-cell charts/integrena-cell -f charts/integrena-cell/ci/onprem-values.yaml > /tmp/rendered/onprem.yaml
-          helm template obs-agent charts/integrena-observability -f charts/integrena-observability/ci/agent-values.yaml > /tmp/rendered/obs-agent.yaml
-          helm template obs-central charts/integrena-observability -f charts/integrena-observability/ci/central-values.yaml > /tmp/rendered/obs-central.yaml
-          helm template obs-standalone charts/integrena-observability -f charts/integrena-observability/ci/standalone-values.yaml > /tmp/rendered/obs-standalone.yaml
+          bash scripts/ci/render_charts.sh --all --lint --unittest --out-dir /tmp/rendered
           kubeconform -strict -summary \
             -schema-location default \
-            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
-            /tmp/rendered/default.yaml /tmp/rendered/dev.yaml /tmp/rendered/prod.yaml /tmp/rendered/onprem.yaml \
-            /tmp/rendered/obs-agent.yaml /tmp/rendered/obs-central.yaml /tmp/rendered/obs-standalone.yaml
+            -schema-location "${CRDS_CATALOG_URL}" \
+            /tmp/rendered/*.yaml
 
       - name: Trivy Kubernetes Security & Misconfiguration Scan
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -79,23 +231,30 @@ jobs:
 
   opentofu-validate:
     name: OpenTofu Validate & Security (${{ matrix.provider }})
+    needs: [changes]
+    if: needs.changes.outputs.provider_matrix != '[]'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        provider: [aws, azure, gcp, oci, onprem]
+        provider: ${{ fromJSON(needs.changes.outputs.provider_matrix) }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
 
-      - uses: opentofu/setup-opentofu@v1
+      - name: Setup OpenTofu
+        uses: opentofu/setup-opentofu@9d84900f3238fab8cd84ce47d658d25dd008be2f # v1
         with:
-          tofu_version: "1.8.8"
+          tofu_version: ${{ env.TOFU_VERSION }}
           tofu_wrapper: false
 
       - name: Format check OpenTofu HCL
-        run: tofu fmt -check -recursive "providers/${{ matrix.provider }}"
+        env:
+          PROVIDER: ${{ matrix.provider }}
+        run: tofu fmt -check -recursive "providers/${PROVIDER}"
 
       - name: Init (no backend) and validate OpenTofu module
         working-directory: providers/${{ matrix.provider }}
@@ -112,25 +271,62 @@ jobs:
           exit-code: "1"
           severity: HIGH,CRITICAL
 
+  provisioner-docker-scan:
+    name: Observability Provisioner Docker Build & Trivy Scan
+    needs: [changes]
+    if: needs.changes.outputs.observability == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      - name: Build integrena-observability-provisioner OCI image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: ./observability/Dockerfile
+          platforms: linux/amd64
+          push: false
+          load: true
+          tags: integrena-observability-provisioner:ci
+          cache-from: type=gha,scope=obs-provisioner
+          cache-to: type=gha,mode=max,scope=obs-provisioner
+
+      - name: Trivy Security Scan — provisioner image (CRITICAL CVEs block merge)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: integrena-observability-provisioner:ci
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: CRITICAL
+
   gitops-and-contracts:
     name: GitOps CRDs, Air-Gap ShellCheck & Contract Tests
+    needs: [changes]
+    if: needs.changes.outputs.contracts == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
 
       - name: Install kubeconform (SHA-256 verified)
-        run: |
-          curl -sSL -o /tmp/kubeconform.tar.gz https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz
-          echo "95f14e87aa28c09d5941f11bd024c1d02fdc0303ccaa23f61cef67bc92619d73  /tmp/kubeconform.tar.gz" | sha256sum -c -
-          tar -xz -C /usr/local/bin -f /tmp/kubeconform.tar.gz kubeconform
+        uses: ./.github/actions/install-kubeconform
 
       - name: Validate Argo CD manifests with kubeconform
         run: |
           kubeconform -strict -summary \
             -schema-location default \
-            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            -schema-location "${CRDS_CATALOG_URL}" \
             gitops/argocd/appproject-cell.yaml \
             gitops/argocd/application-cell.yaml \
             gitops/argocd/applicationset-multi-env.yaml
@@ -139,39 +335,77 @@ jobs:
         run: |
           kubeconform -strict -summary -ignore-missing-schemas \
             -schema-location default \
-            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            -schema-location "${CRDS_CATALOG_URL}" \
             providers/onprem/manifests/postgres-cluster.yaml \
             providers/onprem/manifests/kafka-cluster.yaml \
             providers/onprem/manifests/minio-tenant.yaml \
             providers/onprem/manifests/cluster-secret-store.yaml
 
-      - name: ShellCheck air-gap bundle scripts
-        run: shellcheck -S warning airgap-bundle/*.sh
+      - name: ShellCheck air-gap and CI shell scripts
+        run: shellcheck -S warning airgap-bundle/*.sh scripts/ci/*.sh
 
-      - uses: actions/setup-python@v5
+      - name: Setup uv and Python 3.13
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
         with:
-          python-version: "3.13"
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
 
       - name: Run Python lint, format, strict typecheck, and contract tests
         run: |
-          python -m pip install --quiet pytest==9.2.0 PyYAML==6.0.5 jsonschema==4.26.0 ruff==0.17.6 mypy==2.4.1
-          ruff check --line-length 120 observability/ tests/
-          ruff format --check --line-length 120 observability/ tests/
-          mypy --strict observability/
-          pytest -v tests/
+          uv sync --frozen --no-install-project --dev
+          uv run --no-project ruff check --line-length 120 observability/ scripts/ tests/
+          uv run --no-project ruff format --check --line-length 120 observability/ scripts/ tests/
+          uv run --no-project mypy --strict observability/ scripts/
+          uv run --no-project pytest -v tests/
 
   infra-quality-gates:
     name: Infra Quality Gates
-    needs: [helm-lint, opentofu-validate, gitops-and-contracts]
+    needs:
+      - changes
+      - actionlint
+      - docs-check
+      - secret-scan
+      - helm-lint
+      - opentofu-validate
+      - provisioner-docker-scan
+      - gitops-and-contracts
     if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Verify all required infrastructure gates passed
+        shell: bash
+        env:
+          RES_CHANGES: ${{ needs.changes.result }}
+          RES_ACTIONLINT: ${{ needs.actionlint.result }}
+          RES_DOCS: ${{ needs.docs-check.result }}
+          RES_SECRET: ${{ needs.secret-scan.result }}
+          RES_HELM: ${{ needs.helm-lint.result }}
+          RES_TOFU: ${{ needs.opentofu-validate.result }}
+          RES_PROV_IMG: ${{ needs.provisioner-docker-scan.result }}
+          RES_CONTRACTS: ${{ needs.gitops-and-contracts.result }}
         run: |
-          if [ "${{ needs.helm-lint.result }}" != "success" ] || \
-             [ "${{ needs.opentofu-validate.result }}" != "success" ] || \
-             [ "${{ needs.gitops-and-contracts.result }}" != "success" ]; then
-            echo "One or more required Infra CI gates failed."
+          set -euo pipefail
+          if [[ "${RES_CHANGES}" != "success" || "${RES_SECRET}" != "success" ]]; then
+            echo "ERROR: Mandatory baseline job failed (changes=${RES_CHANGES}, secret-scan=${RES_SECRET})." >&2
             exit 1
           fi
+
+          for pair in \
+            "actionlint:${RES_ACTIONLINT}" \
+            "docs-check:${RES_DOCS}" \
+            "helm-lint:${RES_HELM}" \
+            "opentofu-validate:${RES_TOFU}" \
+            "provisioner-docker-scan:${RES_PROV_IMG}" \
+            "gitops-and-contracts:${RES_CONTRACTS}"; do
+            name="${pair%%:*}"
+            result="${pair#*:}"
+            if [[ "${result}" != "success" && "${result}" != "skipped" ]]; then
+              echo "ERROR: Infra CI gate '${name}' did not succeed (result=${result})." >&2
+              exit 1
+            fi
+          done
+
           echo "All Integrena Infra CI gates passed."
