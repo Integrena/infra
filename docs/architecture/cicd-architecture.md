@@ -47,13 +47,13 @@ flowchart LR
 
 | Filter Output | Triggering Paths | Jobs Enabled |
 |---|---|---|
-| `ci_config` | `.github/workflows/ci-infra.yml`, `.github/actions/**`, `scripts/ci/**`, `requirements-ci.txt` | Forces ALL jobs `true` (all 5 providers) + `actionlint` |
+| `ci_config` | `.github/workflows/ci-infra.yml`, `.github/actions/**`, `scripts/ci/**`, `pyproject.toml`, `uv.lock` | Forces ALL jobs `true` (all 5 providers) + `actionlint` |
 | `workflows` | `.github/workflows/**`, `.github/actions/**` | `actionlint` |
 | `docs` | `docs/**`, `*.md`, `**/README.md` | `docs-check` |
 | `charts` | `charts/**` | `helm-lint`, `gitops-and-contracts` |
 | `observability` | `observability/**` | `provisioner-docker-scan`, `gitops-and-contracts` |
 | `provider_{aws,azure,gcp,oci,onprem}` | `providers/<provider>/**` | Adds `<provider>` to `provider_matrix`, enables `gitops-and-contracts` |
-| `gitops_airgap` | `gitops/**`, `airgap-bundle/**`, `tests/**`, `scripts/**`, `requirements-ci.txt` | `gitops-and-contracts` |
+| `gitops_airgap` | `gitops/**`, `airgap-bundle/**`, `tests/**`, `scripts/**`, `pyproject.toml`, `uv.lock` | `gitops-and-contracts` |
 
 ---
 

@@ -51,7 +51,8 @@ jobs:
               - '.github/workflows/ci-infra.yml'
               - '.github/actions/**'
               - 'scripts/ci/**'
-              - 'requirements-ci.txt'
+              - 'pyproject.toml'
+              - 'uv.lock'
             workflows:
               - '.github/workflows/**'
               - '.github/actions/**'
@@ -78,7 +79,8 @@ jobs:
               - 'airgap-bundle/**'
               - 'tests/**'
               - 'scripts/**'
-              - 'requirements-ci.txt'
+              - 'pyproject.toml'
+              - 'uv.lock'
 
       - name: Resolve final domain and OpenTofu provider matrix outputs
         id: resolve
@@ -348,16 +350,15 @@ jobs:
           version: ${{ env.UV_VERSION }}
           python-version: ${{ env.PYTHON_VERSION }}
           enable-cache: true
-          cache-dependency-glob: "requirements-ci.txt"
+          cache-dependency-glob: "uv.lock"
 
       - name: Run Python lint, format, strict typecheck, and contract tests
         run: |
-          uv venv --clear
-          uv pip install --quiet -r requirements-ci.txt
-          .venv/bin/ruff check --line-length 120 observability/ scripts/ tests/
-          .venv/bin/ruff format --check --line-length 120 observability/ scripts/ tests/
-          .venv/bin/mypy --strict observability/ scripts/
-          .venv/bin/pytest -v tests/
+          uv sync --frozen --no-install-project --dev
+          uv run --no-project ruff check --line-length 120 observability/ scripts/ tests/
+          uv run --no-project ruff format --check --line-length 120 observability/ scripts/ tests/
+          uv run --no-project mypy --strict observability/ scripts/
+          uv run --no-project pytest -v tests/
 
   infra-quality-gates:
     name: Infra Quality Gates

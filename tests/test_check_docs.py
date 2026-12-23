@@ -11,16 +11,16 @@ from scripts.ci.check_docs import (
 )
 
 
-def test_extract_relative_link_targets_ignores_code_and_external_urls() -> None:
-    markdown = (
-        "[Local](./guide.md#top)\n"
-        "[External](https://example.com)\n"
-        "[Anchor](#section)\n"
-        "Inline `[ignored](./fake.md)`\n"
-        "```markdown\n[Fenced](./ignored.md)\n```\n"
-    )
+def test_extract_relative_link_targets_ignores_code_blocks() -> None:
+    markdown = "[Local](./guide.md#top)\nInline `[ignored](./fake.md)`\n```markdown\n[Fenced](./ignored.md)\n```\n"
 
     assert extract_relative_link_targets(markdown) == [(1, "./guide.md#top")]
+
+
+def test_extract_relative_link_targets_ignores_external_urls() -> None:
+    markdown = "[Local](./guide.md)\n[External](https://example.com)\n[Anchor](#section)\n"
+
+    assert extract_relative_link_targets(markdown) == [(1, "./guide.md")]
 
 
 def test_validate_repository_docs_passes_for_valid_links(tmp_path: Path) -> None:
