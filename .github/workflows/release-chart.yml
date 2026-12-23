@@ -120,7 +120,7 @@ jobs:
         chart: ${{ fromJSON(needs.validate-release.outputs.chart_matrix) }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -159,7 +159,7 @@ jobs:
           helm package "charts/${CHART_NAME}" --destination dist
 
       - name: Upload verified chart archive for Stage 2 publish
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: chart-${{ matrix.chart }}-${{ needs.validate-release.outputs.short_sha }}
           path: dist/*.tgz
@@ -182,12 +182,12 @@ jobs:
         chart: ${{ fromJSON(needs.validate-release.outputs.chart_matrix) }}
     steps:
       - name: Checkout repository (for local composite actions)
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Download verified ${{ matrix.chart }} archive from Stage 1
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: chart-${{ matrix.chart }}-${{ needs.validate-release.outputs.short_sha }}
           path: dist
@@ -199,11 +199,11 @@ jobs:
           with-kubeconform: "false"
 
       - name: Install Cosign
-        uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
 
       # Single credential store shared by `helm show`, `helm push`, and `cosign sign/verify`.
       - name: Log in to GHCR OCI registry
-        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.OCI_REGISTRY }}
           username: ${{ github.actor }}
