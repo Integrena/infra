@@ -4,53 +4,217 @@ on:
   push:
     tags:
       - "chart-v*"
+      - "cell-chart-v*"
+      - "obs-chart-v*"
   workflow_dispatch:
+    inputs:
+      chart:
+        description: "Target Helm chart to release"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - all
+          - integrena-cell
+          - integrena-observability
 
 permissions:
   contents: read
 
+env:
+  OCI_REGISTRY: "ghcr.io"
+  COSIGN_OIDC_ISSUER: "https://token.actions.githubusercontent.com"
+  REQUIRED_CI_CHECK: "Infra Quality Gates"
+  CRDS_CATALOG_URL: "https://raw.githubusercontent.com/datreeio/CRDs-catalog/949aa8790a8382b195262b7b0655f7c91989fb62/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json"
+
+concurrency:
+  group: release-chart-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  publish-oci-chart:
-    name: Package, Push & Cosign Sign ${{ matrix.chart }} OCI Chart
+  validate-release:
+    name: Validate Release Ref, SemVer & Passing Infra CI
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      owner: ${{ steps.resolve.outputs.owner }}
+      short_sha: ${{ steps.resolve.outputs.short_sha }}
+      chart_matrix: ${{ steps.resolve.outputs.chart_matrix }}
+    steps:
+      - name: Validate release branch/tag, strict SemVer, target chart(s), and passing Infra CI check
+        id: resolve
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_CHART: ${{ inputs.chart }}
+          REPO_OWNER: ${{ github.repository_owner }}
+          COMMIT_SHA: ${{ github.sha }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ "${EVENT_NAME}" == "push" ]]; then
+            if [[ "${REF_NAME}" =~ ^chart-v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?)$ ]]; then
+              CHART_MATRIX='["integrena-cell","integrena-observability"]'
+            elif [[ "${REF_NAME}" =~ ^cell-chart-v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?)$ ]]; then
+              CHART_MATRIX='["integrena-cell"]'
+            elif [[ "${REF_NAME}" =~ ^obs-chart-v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?)$ ]]; then
+              CHART_MATRIX='["integrena-observability"]'
+            else
+              echo "ERROR: tag '${REF_NAME}' must match 'chart-vX.Y.Z', 'cell-chart-vX.Y.Z', or 'obs-chart-vX.Y.Z'." >&2
+              exit 1
+            fi
+          else
+            if [[ "${REF_NAME}" != "main" && "${REF_NAME}" != "development" ]]; then
+              echo "ERROR: manual chart releases are permitted only from 'main' or 'development' (got '${REF_NAME}')." >&2
+              exit 1
+            fi
+            case "${INPUT_CHART:-all}" in
+              all)
+                CHART_MATRIX='["integrena-cell","integrena-observability"]'
+                ;;
+              integrena-cell)
+                CHART_MATRIX='["integrena-cell"]'
+                ;;
+              integrena-observability)
+                CHART_MATRIX='["integrena-observability"]'
+                ;;
+              *)
+                echo "ERROR: unsupported chart input '${INPUT_CHART}'." >&2
+                exit 1
+                ;;
+            esac
+          fi
+
+          PASSED_GATES="$(gh api \
+            "repos/${GITHUB_REPOSITORY}/commits/${COMMIT_SHA}/check-runs?per_page=100" \
+            --jq "[.check_runs[] | select(.name == \"${REQUIRED_CI_CHECK}\" and .conclusion == \"success\")] | length")"
+          if [[ "${PASSED_GATES}" -lt 1 ]]; then
+            echo "ERROR: commit ${COMMIT_SHA} has no passing '${REQUIRED_CI_CHECK}' check-run; wait for Infra CI before releasing." >&2
+            exit 1
+          fi
+
+          OWNER="${REPO_OWNER,,}"
+          SHORT_SHA="${COMMIT_SHA:0:12}"
+          {
+            echo "owner=${OWNER}"
+            echo "short_sha=${SHORT_SHA}"
+            echo "chart_matrix=${CHART_MATRIX}"
+          } >> "${GITHUB_OUTPUT}"
+          echo "Validated OCI Helm chart release ref '${REF_NAME}' (charts=${CHART_MATRIX}, sha-${SHORT_SHA})"
+
+  # Stage 1: Verify and package target chart(s) with zero registry write permissions.
+  package-and-verify:
+    name: Verify & Package (${{ matrix.chart }})
+    needs: [validate-release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
     strategy:
-      fail-fast: false
+      fail-fast: true
       matrix:
-        chart: [integrena-cell, integrena-observability]
+        chart: ${{ fromJSON(needs.validate-release.outputs.chart_matrix) }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Helm, helm-unittest & kubeconform
+        uses: ./.github/actions/setup-helm-tools
+
+      - name: Strict lint, unittest, render, and kubeconform validate ${{ matrix.chart }}
+        shell: bash
+        env:
+          CHART_NAME: ${{ matrix.chart }}
+        run: |
+          set -euo pipefail
+          RENDER_DIR="/tmp/rendered-${CHART_NAME}"
+          bash scripts/ci/render_charts.sh --chart "${CHART_NAME}" --lint --unittest --out-dir "${RENDER_DIR}"
+          kubeconform -strict -summary \
+            -schema-location default \
+            -schema-location "${CRDS_CATALOG_URL}" \
+            "${RENDER_DIR}"/*.yaml
+
+      - name: Trivy Kubernetes Security & Misconfiguration Scan (${{ matrix.chart }})
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: config
+          scan-ref: /tmp/rendered-${{ matrix.chart }}
+          format: table
+          exit-code: "1"
+          severity: HIGH,CRITICAL
+
+      - name: Package ${{ matrix.chart }} Helm chart archive
+        shell: bash
+        env:
+          CHART_NAME: ${{ matrix.chart }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          helm package "charts/${CHART_NAME}" --destination dist
+
+      - name: Upload verified chart archive for Stage 2 publish
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: chart-${{ matrix.chart }}-${{ needs.validate-release.outputs.short_sha }}
+          path: dist/*.tgz
+          if-no-files-found: error
+          retention-days: 1
+
+  # Stage 2: Runs ONLY after target chart(s) pass lint, unittest, kubeconform, and Trivy scans.
+  publish-and-sign:
+    name: Push & Cosign Sign (${{ matrix.chart }})
+    needs: [validate-release, package-and-verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       packages: write
       id-token: write
+    strategy:
+      fail-fast: true
+      matrix:
+        chart: ${{ fromJSON(needs.validate-release.outputs.chart_matrix) }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository (for local composite actions)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
 
-      - uses: azure/setup-helm@v4
+      - name: Download verified ${{ matrix.chart }} archive from Stage 1
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          version: "v3.17.0"
+          name: chart-${{ matrix.chart }}-${{ needs.validate-release.outputs.short_sha }}
+          path: dist
 
-      - uses: sigstore/cosign-installer@v3
+      - name: Setup Helm
+        uses: ./.github/actions/setup-helm-tools
+        with:
+          with-unittest: "false"
+          with-kubeconform: "false"
 
-      - name: Lint and package ${{ matrix.chart }} Helm chart
-        run: |
-          helm lint --strict "charts/${{ matrix.chart }}"
-          mkdir -p dist
-          helm package "charts/${{ matrix.chart }}" --destination dist
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
 
-      # Single credential store shared by both `helm push` and `cosign sign/verify` (auto-logout in post-job).
+      # Single credential store shared by `helm show`, `helm push`, and `cosign sign/verify`.
       - name: Log in to GHCR OCI registry
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
-          registry: ghcr.io
+          registry: ${{ env.OCI_REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Push OCI Helm chart and capture digest
+      - name: Enforce immutable chart version, push OCI archive, and capture digest
         id: push
         shell: bash
         env:
           CHART_NAME: ${{ matrix.chart }}
+          CHART_OWNER: ${{ needs.validate-release.outputs.owner }}
         run: |
           set -euo pipefail
           shopt -s nullglob
@@ -60,12 +224,22 @@ jobs:
             exit 1
           fi
           CHART_TGZ="${charts[0]}"
+          VERSION="$(basename "${CHART_TGZ}" .tgz | sed "s/^${CHART_NAME}-//")"
           REGISTRY_CONFIG="${DOCKER_CONFIG:-${HOME}/.docker}/config.json"
-          OUT="$(helm push --registry-config "${REGISTRY_CONFIG}" "${CHART_TGZ}" "oci://ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts" 2>&1)"
+          OCI_CHART_URL="oci://${OCI_REGISTRY}/${CHART_OWNER}/charts/${CHART_NAME}"
+
+          if helm show chart --registry-config "${REGISTRY_CONFIG}" "${OCI_CHART_URL}" --version "${VERSION}" >/dev/null 2>&1; then
+            echo "ERROR: immutable chart version '${OCI_CHART_URL}:${VERSION}' already exists in GHCR; bump Chart.yaml version instead of overwriting." >&2
+            exit 1
+          fi
+
+          OUT="$(helm push --registry-config "${REGISTRY_CONFIG}" "${CHART_TGZ}" "oci://${OCI_REGISTRY}/${CHART_OWNER}/charts" 2>&1)"
           echo "${OUT}"
           DIGEST="$(printf '%s\n' "${OUT}" | awk '/Digest:/ {print $2}')"
-          [[ -n "${DIGEST}" ]] || { echo "ERROR: failed to parse OCI digest from helm push output" >&2; exit 1; }
-          VERSION="$(basename "${CHART_TGZ}" .tgz | sed "s/^${CHART_NAME}-//")"
+          [[ "${DIGEST}" =~ ^sha256:[0-9a-f]{64}$ ]] || {
+            echo "ERROR: failed to parse valid OCI digest from helm push output" >&2
+            exit 1
+          }
           echo "digest=${DIGEST}" >> "${GITHUB_OUTPUT}"
           echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
 
@@ -73,12 +247,20 @@ jobs:
         shell: bash
         env:
           CHART_NAME: ${{ matrix.chart }}
+          CHART_OWNER: ${{ needs.validate-release.outputs.owner }}
+          CHART_VERSION: ${{ steps.push.outputs.version }}
           CHART_DIGEST: ${{ steps.push.outputs.digest }}
         run: |
           set -euo pipefail
-          CHART_REF="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts/${CHART_NAME}@${CHART_DIGEST}"
+          CHART_REF="${OCI_REGISTRY}/${CHART_OWNER}/charts/${CHART_NAME}@${CHART_DIGEST}"
           cosign sign --yes "${CHART_REF}"
           cosign verify \
-            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
-            --certificate-identity-regexp "^https://github\.com/${GITHUB_REPOSITORY}/\.github/workflows/release-chart\.yml@refs/(tags/chart-v.+|heads/.+)$" \
+            --certificate-oidc-issuer "${COSIGN_OIDC_ISSUER}" \
+            --certificate-identity-regexp "^https://github\.com/${GITHUB_REPOSITORY}/\.github/workflows/release-chart\.yml@refs/(tags/(cell-chart-|obs-chart-|chart-)v.+|heads/(main|development))$" \
             "${CHART_REF}"
+          {
+            echo "### ${CHART_NAME}:${CHART_VERSION}"
+            echo "- **Immutable Ref:** \`${CHART_REF}\`"
+            echo "- **Digest:** \`${CHART_DIGEST}\`"
+            echo "- **Cosign OIDC:** Verified"
+          } >> "${GITHUB_STEP_SUMMARY}"
