@@ -13,7 +13,7 @@ spec:
   {{- if not .Values.workers.critical.autoscalingEnabled }}
   replicas: {{ .Values.workers.critical.replicaCount }}
   {{- end }}
-  revisionHistoryLimit: 5
+  {{- include "integrena-cell.rollingUpdateSpec" . | nindent 2 }}
   selector:
     matchLabels:
       app.kubernetes.io/name: integrena-critical-worker

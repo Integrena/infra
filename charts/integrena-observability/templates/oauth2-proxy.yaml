@@ -50,6 +50,7 @@ metadata:
     integrena.io/bulkhead: observability
 spec:
   replicas: {{ $proxy.replicaCount }}
+  {{- include "integrena-observability.deploymentStrategySpec" (dict "recreate" false) | nindent 2 }}
   selector:
     matchLabels:
       app.kubernetes.io/name: integrena-obs-oauth2-proxy

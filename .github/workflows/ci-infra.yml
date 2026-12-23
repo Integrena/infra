@@ -152,9 +152,12 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Run Python infrastructure contract tests
+      - name: Run Python lint, format, strict typecheck, and contract tests
         run: |
-          python -m pip install --quiet pytest pyyaml jsonschema
+          python -m pip install --quiet pytest==9.2.0 PyYAML==6.0.5 jsonschema==4.26.0 ruff==0.17.6 mypy==2.4.1
+          ruff check --line-length 120 observability/ tests/
+          ruff format --check --line-length 120 observability/ tests/
+          mypy --strict observability/
           pytest -v tests/
 
   infra-quality-gates:

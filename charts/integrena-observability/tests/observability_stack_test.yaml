@@ -36,6 +36,14 @@ tests:
           of: Deployment
         documentIndex: 2
       - equal:
+          path: spec.strategy.type
+          value: RollingUpdate
+        documentIndex: 2
+      - equal:
+          path: spec.strategy.rollingUpdate.maxUnavailable
+          value: 0
+        documentIndex: 2
+      - equal:
           path: spec.template.spec.volumes[0].emptyDir.sizeLimit
           value: "1Gi"
         documentIndex: 2
@@ -66,6 +74,23 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: "openobserve.replicaCount must be 1 when openobserve.mode=single"
+
+  - it: renders single-mode OpenObserve with Recreate strategy to prevent SQLite metadata overlap
+    template: openobserve.yaml
+    set:
+      openobserve.enabled: true
+      openobserve.mode: "single"
+      openobserve.replicaCount: 1
+      openobserve.s3.bucket: "utility-obs"
+      openobserve.s3.endpoint: "https://s3.us-east-1.amazonaws.com"
+    asserts:
+      - isKind:
+          of: Deployment
+        documentIndex: 2
+      - equal:
+          path: spec.strategy.type
+          value: Recreate
+        documentIndex: 2
 
   - it: renders OTel Collector as Restricted-PSS Deployment with read-only RBAC, k8sobjects, and kube-state-metrics scrape
     template: otel-collector.yaml
@@ -99,6 +124,10 @@ tests:
           of: Deployment
         documentIndex: 5
       - equal:
+          path: spec.strategy.type
+          value: Recreate
+        documentIndex: 5
+      - equal:
           path: spec.template.spec.containers[0].securityContext.runAsNonRoot
           value: true
         documentIndex: 5
@@ -124,6 +153,29 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: "otelCollector.openobserveEndpoint is required"
+
+  - it: renders OTLP-only OTel Collector with zero-downtime RollingUpdate strategy
+    template: otel-collector.yaml
+    set:
+      otelCollector.enabled: true
+      otelCollector.openobserveEndpoint: "https://obs.utility.internal/api/default"
+      otelCollector.enableKubernetesMetrics: false
+    asserts:
+      - isKind:
+          of: Deployment
+        documentIndex: 5
+      - equal:
+          path: spec.strategy.type
+          value: RollingUpdate
+        documentIndex: 5
+      - equal:
+          path: spec.strategy.rollingUpdate.maxUnavailable
+          value: 0
+        documentIndex: 5
+      - equal:
+          path: spec.strategy.rollingUpdate.maxSurge
+          value: 1
+        documentIndex: 5
 
   - it: renders OTel Node Agent DaemonSet with Restricted PSS, kubeletstats, and zero hostPath by default
     template: otel-node-agent.yaml
@@ -170,6 +222,10 @@ tests:
           of: Deployment
         documentIndex: 3
       - equal:
+          path: spec.strategy.type
+          value: Recreate
+        documentIndex: 3
+      - equal:
           path: spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
           value: true
         documentIndex: 3
@@ -194,6 +250,14 @@ tests:
     asserts:
       - isKind:
           of: Deployment
+        documentIndex: 2
+      - equal:
+          path: spec.strategy.type
+          value: RollingUpdate
+        documentIndex: 2
+      - equal:
+          path: spec.strategy.rollingUpdate.maxUnavailable
+          value: 0
         documentIndex: 2
       - contains:
           path: spec.template.spec.containers[0].args

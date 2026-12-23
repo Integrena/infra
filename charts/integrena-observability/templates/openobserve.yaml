@@ -63,6 +63,8 @@ metadata:
     integrena.io/bulkhead: observability
 spec:
   replicas: {{ $o2.replicaCount }}
+  # Single-mode OpenObserve uses local SQLite metadata; use Recreate to prevent overlapping pod locks.
+  {{- include "integrena-observability.deploymentStrategySpec" (dict "recreate" (not $isCluster)) | nindent 2 }}
   selector:
     matchLabels:
       app.kubernetes.io/name: integrena-openobserve

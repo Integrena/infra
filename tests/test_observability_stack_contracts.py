@@ -261,6 +261,37 @@ def test_release_workflow_publishes_both_oci_charts() -> None:
     assert "cosign verify" in release_wf
 
 
+def test_provisioner_image_release_workflow_enforces_supply_chain_gates() -> None:
+    release_wf = (REPO_ROOT / ".github" / "workflows" / "release-provisioner-image.yml").read_text(encoding="utf-8")
+    for required_token in (
+        "IMAGE_NAME: integrena-observability-provisioner",
+        "DOCKERFILE_PATH: observability/Dockerfile",
+        "REQUIRED_CI_CHECK: Infra Quality Gates",
+        "trivy-action",
+        "provenance: true",
+        "sbom: true",
+        "cosign sign",
+        "cosign verify",
+    ):
+        assert required_token in release_wf, f"Missing supply-chain token: {required_token}"
+
+
+@pytest.mark.parametrize(
+    "template_name",
+    [
+        "openobserve.yaml",
+        "otel-collector.yaml",
+        "kube-state-metrics.yaml",
+        "oauth2-proxy.yaml",
+    ],
+)
+def test_observability_deployments_reuse_strategy_helper(template_name: str) -> None:
+    raw = _read_obs_template(template_name)
+    assert 'include "integrena-observability.deploymentStrategySpec"' in raw
+    assert "maxUnavailable:" not in raw
+    assert "maxSurge:" not in raw
+
+
 def test_integrena_cell_chart_stays_decoupled_from_observability_platform() -> None:
     cell_templates = {p.name for p in (CHART_DIR / "templates").glob("*.yaml")}
     for forbidden in (

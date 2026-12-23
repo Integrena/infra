@@ -11,12 +11,7 @@ metadata:
     argocd.argoproj.io/sync-wave: "1"
 spec:
   replicas: {{ .Values.api.replicaCount }}
-  revisionHistoryLimit: 5
-  strategy:
-    type: RollingUpdate
-    rollingUpdate:
-      maxUnavailable: 0
-      maxSurge: 1
+  {{- include "integrena-cell.rollingUpdateSpec" . | nindent 2 }}
   selector:
     matchLabels:
       app.kubernetes.io/name: integrena-api

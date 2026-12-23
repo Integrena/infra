@@ -157,6 +157,35 @@ def test_chart_templates_use_instance_id_env_var() -> None:
     assert "INTEGRENA_UTILITY_ID" not in migrator_tpl
 
 
+def test_cell_rolling_update_helper_defines_zero_downtime_policy() -> None:
+    helpers_tpl = (CHART_DIR / "templates" / "_helpers.tpl").read_text(encoding="utf-8")
+    assert 'define "integrena-cell.rollingUpdateSpec"' in helpers_tpl
+    assert "type: RollingUpdate" in helpers_tpl
+    assert "maxUnavailable: 0" in helpers_tpl
+    assert "maxSurge: 1" in helpers_tpl
+    assert "revisionHistoryLimit: 5" in helpers_tpl
+
+
+@pytest.mark.parametrize(
+    ("template_name", "expected_uses"),
+    [
+        ("api-deployment.yaml", 1),
+        ("web-deployment.yaml", 1),
+        ("worker-stream.yaml", 1),
+        ("worker-critical.yaml", 1),
+        ("worker-default.yaml", 1),
+        ("worker-batch.yaml", 1),
+        ("worker-egress.yaml", 1),
+        ("optional-components.yaml", 2),
+    ],
+)
+def test_cell_deployments_reuse_rolling_update_helper(template_name: str, expected_uses: int) -> None:
+    raw = (CHART_DIR / "templates" / template_name).read_text(encoding="utf-8")
+    assert raw.count('include "integrena-cell.rollingUpdateSpec"') == expected_uses
+    assert "maxUnavailable:" not in raw
+    assert "maxSurge:" not in raw
+
+
 @pytest.mark.parametrize("profile_name", ["dev-values.yaml", "prod-values.yaml", "onprem-values.yaml"])
 def test_helm_profiles_enforce_autoscaling_pdb_bounds(profile_name: str) -> None:
     base = load_base_values()

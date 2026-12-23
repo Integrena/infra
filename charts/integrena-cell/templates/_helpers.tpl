@@ -138,6 +138,18 @@ topologySpreadConstraints:
 {{- end -}}
 
 {{/*
+Shared zero-downtime rollout policy for stateless Utility Cell Deployments.
+*/}}
+{{- define "integrena-cell.rollingUpdateSpec" -}}
+revisionHistoryLimit: 5
+strategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxUnavailable: 0
+    maxSurge: 1
+{{- end -}}
+
+{{/*
 Optional imagePullSecrets stanza.
 */}}
 {{- define "integrena-cell.imagePullSecrets" -}}

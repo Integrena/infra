@@ -100,6 +100,10 @@ metadata:
     integrena.io/bulkhead: observability
 spec:
   replicas: {{ $otel.replicaCount }}
+  # Singleton K8s/Prometheus scraper uses Recreate (brief OTLP buffer/retry during rolls) to avoid duplicate scrapes.
+  # Dedicated OTLP-only gateways (enableKubernetesMetrics=false, scrapeTargets=[]) automatically use RollingUpdate.
+  {{- $isSingletonScraper := or $otel.enableKubernetesMetrics (gt (len $otel.scrapeTargets) 0) }}
+  {{- include "integrena-observability.deploymentStrategySpec" (dict "recreate" $isSingletonScraper) | nindent 2 }}
   selector:
     matchLabels:
       app.kubernetes.io/name: integrena-otel-collector
