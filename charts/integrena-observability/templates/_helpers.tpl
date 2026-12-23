@@ -69,6 +69,23 @@ topologySpreadConstraints:
         app.kubernetes.io/instance: {{ .instance }}
 {{- end -}}
 
+{{/*
+Shared rollout strategy & revision history policy for observability platform Deployments.
+Pass "recreate": true for singleton scrapers or local SQLite mode to prevent overlap.
+*/}}
+{{- define "integrena-observability.deploymentStrategySpec" -}}
+revisionHistoryLimit: 5
+strategy:
+  {{- if .recreate }}
+  type: Recreate
+  {{- else }}
+  type: RollingUpdate
+  rollingUpdate:
+    maxUnavailable: 0
+    maxSurge: 1
+  {{- end }}
+{{- end -}}
+
 {{- define "integrena-observability.imagePullSecrets" -}}
 {{- if .Values.global.imagePullSecrets }}
 imagePullSecrets:

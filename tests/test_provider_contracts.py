@@ -145,11 +145,7 @@ def test_canonical_kafka_topics_declared_across_providers() -> None:
     azure_hcl = load_hcl_dir(PROVIDERS_DIR / "azure")
     oci_hcl = load_hcl_dir(PROVIDERS_DIR / "oci")
     strimzi_docs = list(
-        yaml.safe_load_all(
-            (PROVIDERS_DIR / "onprem" / "manifests" / "kafka-cluster.yaml").read_text(
-                encoding="utf-8"
-            )
-        )
+        yaml.safe_load_all((PROVIDERS_DIR / "onprem" / "manifests" / "kafka-cluster.yaml").read_text(encoding="utf-8"))
     )
     strimzi_topics = {
         doc["metadata"]["name"]

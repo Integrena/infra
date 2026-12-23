@@ -95,6 +95,8 @@ metadata:
     integrena.io/bulkhead: observability
 spec:
   replicas: 1
+  # Singleton cluster state exporter; avoid overlapping scrape windows during rollouts.
+  {{- include "integrena-observability.deploymentStrategySpec" (dict "recreate" true) | nindent 2 }}
   selector:
     matchLabels:
       app.kubernetes.io/name: integrena-kube-state-metrics

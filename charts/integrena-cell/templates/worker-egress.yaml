@@ -27,7 +27,7 @@ metadata:
     argocd.argoproj.io/sync-wave: "1"
 spec:
   replicas: {{ .replicaCount }}
-  revisionHistoryLimit: 5
+  {{- include "integrena-cell.rollingUpdateSpec" $ | nindent 2 }}
   selector:
     matchLabels:
       app.kubernetes.io/name: integrena-egress-{{ .slug }}-worker

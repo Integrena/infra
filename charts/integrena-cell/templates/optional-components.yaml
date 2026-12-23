@@ -11,6 +11,7 @@ metadata:
     argocd.argoproj.io/sync-wave: "0"
 spec:
   replicas: {{ .Values.optionalComponents.sftpgo.replicaCount }}
+  {{- include "integrena-cell.rollingUpdateSpec" . | nindent 2 }}
   selector:
     matchLabels:
       app.kubernetes.io/name: integrena-sftpgo
@@ -104,6 +105,7 @@ metadata:
     argocd.argoproj.io/sync-wave: "0"
 spec:
   replicas: {{ .Values.optionalComponents.polarisIcebergCatalog.replicaCount }}
+  {{- include "integrena-cell.rollingUpdateSpec" . | nindent 2 }}
   selector:
     matchLabels:
       app.kubernetes.io/name: integrena-polaris
