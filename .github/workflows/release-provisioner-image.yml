@@ -79,13 +79,15 @@ jobs:
 
           OWNER="${REPO_OWNER,,}"
           SHORT_SHA="${COMMIT_SHA:0:12}"
-          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
-          echo "owner=${OWNER}" >> "${GITHUB_OUTPUT}"
-          echo "short_sha=${SHORT_SHA}" >> "${GITHUB_OUTPUT}"
+          {
+            echo "version=${VERSION}"
+            echo "owner=${OWNER}"
+            echo "short_sha=${SHORT_SHA}"
+          } >> "${GITHUB_OUTPUT}"
           echo "Validated ${IMAGE_NAME} release version: ${VERSION} (sha-${SHORT_SHA})"
 
   build-and-scan:
-    name: Build & Trivy Scan (${{ env.IMAGE_NAME }})
+    name: Build & Trivy Scan (Observability Provisioner)
     needs: [validate-release]
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -127,7 +129,7 @@ jobs:
           severity: CRITICAL
 
   publish-and-sign:
-    name: Push & Cosign Sign (${{ env.IMAGE_NAME }})
+    name: Push & Cosign Sign (Observability Provisioner)
     needs: [validate-release, build-and-scan]
     runs-on: ubuntu-latest
     timeout-minutes: 15

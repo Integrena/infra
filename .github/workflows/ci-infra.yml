@@ -352,7 +352,7 @@ jobs:
 
       - name: Run Python lint, format, strict typecheck, and contract tests
         run: |
-          uv venv
+          uv venv --clear
           uv pip install --quiet -r requirements-ci.txt
           .venv/bin/ruff check --line-length 120 observability/ scripts/ tests/
           .venv/bin/ruff format --check --line-length 120 observability/ scripts/ tests/
