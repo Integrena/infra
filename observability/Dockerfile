@@ -1,6 +1,6 @@
 # Zero-dependency OpenObserve dashboards, alerts, and retention provisioner image.
 # Built from Integrena/infra repository root: docker build -f observability/Dockerfile .
-FROM python:3.13-slim
+FROM python:3.15-slim
 
 WORKDIR /app
 COPY observability /app/observability
