@@ -1,0 +1,61 @@
+{{- if .Values.database.maintenance.enabled }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ .Release.Name }}-db-maintenance
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    app.kubernetes.io/name: integrena-db-maintenance
+    integrena.io/bulkhead: db-maintenance
+spec:
+  schedule: {{ .Values.database.maintenance.schedule | quote }}
+  {{- if .Values.database.maintenance.timeZone }}
+  timeZone: {{ .Values.database.maintenance.timeZone | quote }}
+  {{- end }}
+  concurrencyPolicy: {{ .Values.database.maintenance.concurrencyPolicy }}
+  successfulJobsHistoryLimit: {{ .Values.database.maintenance.successfulJobsHistoryLimit }}
+  failedJobsHistoryLimit: {{ .Values.database.maintenance.failedJobsHistoryLimit }}
+  startingDeadlineSeconds: {{ .Values.database.maintenance.startingDeadlineSeconds }}
+  jobTemplate:
+    metadata:
+      labels:
+        {{- include "integrena-cell.labels" . | nindent 8 }}
+        app.kubernetes.io/name: integrena-db-maintenance
+        integrena.io/bulkhead: db-maintenance
+    spec:
+      backoffLimit: {{ .Values.database.maintenance.backoffLimit }}
+      activeDeadlineSeconds: {{ .Values.database.maintenance.activeDeadlineSeconds }}
+      ttlSecondsAfterFinished: {{ .Values.database.maintenance.ttlSecondsAfterFinished }}
+      template:
+        metadata:
+          labels:
+            {{- include "integrena-cell.labels" . | nindent 12 }}
+            app.kubernetes.io/name: integrena-db-maintenance
+            integrena.io/bulkhead: db-maintenance
+        spec:
+          restartPolicy: OnFailure
+          serviceAccountName: {{ .Release.Name }}-db-maintenance
+          automountServiceAccountToken: false
+          {{- include "integrena-cell.imagePullSecrets" . | nindent 10 }}
+          securityContext:
+            {{- include "integrena-cell.podSecurityContext" . | nindent 12 }}
+          containers:
+            - name: db-maintenance
+              image: {{ include "integrena-cell.image" (dict "registry" .Values.global.imageRegistry "airgapMirror" .Values.global.airgapMirrorRegistry "image" .Values.database.maintenance.image) | quote }}
+              imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+              command:
+                {{- toYaml .Values.database.maintenance.command | nindent 16 }}
+              env:
+                {{- include "integrena-cell.commonEnv" . | nindent 16 }}
+              resources:
+                {{- toYaml .Values.database.maintenance.resources | nindent 16 }}
+              volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
+              securityContext:
+                {{- include "integrena-cell.containerSecurityContext" . | nindent 16 }}
+          volumes:
+            - name: tmp
+              emptyDir:
+                sizeLimit: 32Mi
+{{- end }}

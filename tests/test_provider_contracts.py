@@ -192,6 +192,7 @@ def test_onprem_reference_cr_manifests_match_outputs() -> None:
     manifests_dir = PROVIDERS_DIR / "onprem" / "manifests"
     expected_files = (
         "postgres-cluster.yaml",
+        "postgres-pooler.yaml",
         "kafka-cluster.yaml",
         "minio-tenant.yaml",
         "cluster-secret-store.yaml",
@@ -203,6 +204,21 @@ def test_onprem_reference_cr_manifests_match_outputs() -> None:
         assert len(docs) >= 1 and all(isinstance(d, dict) for d in docs)
 
     assert "name: integrena-pg" in (manifests_dir / "postgres-cluster.yaml").read_text(encoding="utf-8")
+    pooler_doc: object = yaml.safe_load((manifests_dir / "postgres-pooler.yaml").read_text(encoding="utf-8"))
+    assert isinstance(pooler_doc, dict)
+    assert pooler_doc["kind"] == "Pooler"
+    assert pooler_doc["metadata"]["name"] == "integrena-pg-pooler-rw"
+    assert pooler_doc["spec"]["cluster"]["name"] == "integrena-pg"
+    assert pooler_doc["spec"]["instances"] >= 2
+    assert pooler_doc["spec"]["pgbouncer"]["poolMode"] == "transaction"
+    pooler_pod_spec = pooler_doc["spec"]["template"]["spec"]
+    assert pooler_pod_spec["automountServiceAccountToken"] is False
+    assert pooler_pod_spec["securityContext"]["runAsNonRoot"] is True
+    pooler_ctr = pooler_pod_spec["containers"][0]
+    assert pooler_ctr["securityContext"]["allowPrivilegeEscalation"] is False
+    assert pooler_ctr["securityContext"]["readOnlyRootFilesystem"] is True
+    assert pooler_ctr["securityContext"]["capabilities"]["drop"] == ["ALL"]
+    assert "ephemeral-storage" in pooler_ctr["resources"]["limits"]
     assert "name: integrena-kafka" in (manifests_dir / "kafka-cluster.yaml").read_text(encoding="utf-8")
     assert "integrena-worm-data" in (manifests_dir / "minio-tenant.yaml").read_text(encoding="utf-8")
     assert "name: cell-secret-store" in (manifests_dir / "cluster-secret-store.yaml").read_text(encoding="utf-8")

@@ -95,6 +95,13 @@ optionalComponents:
 authzManifest:
   enabled: true
 
+# High pod concurrency (KEDA + HPA): right-size per-pod pool and disable prepared statement cache for PgBouncer / RDS Proxy.
+database:
+  pool:
+    size: 5
+    maxOverflow: 5
+    statementCacheSize: 0
+
 observability:
   serviceMonitor:
     enabled: true

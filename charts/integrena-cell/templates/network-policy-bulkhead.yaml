@@ -221,6 +221,26 @@ spec:
     - Egress
   egress:
     {{- include "integrena-cell.netpol.egress.postgres" . | nindent 4 }}
+{{- if .Values.database.maintenance.enabled }}
+---
+# 9b. DB Maintenance CronJob bulkhead: Egress ONLY to PostgreSQL 5432
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-bulkhead-db-maintenance
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    integrena.io/bulkhead: db-maintenance
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: integrena-db-maintenance
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes:
+    - Egress
+  egress:
+    {{- include "integrena-cell.netpol.egress.postgres" . | nindent 4 }}
+{{- end }}
 {{- if .Values.optionalComponents.sftpgo.enabled }}
 ---
 # 10. SFTPGo bulkhead: Ingress ONLY from allowlisted SFTP CIDRs; Egress ONLY to Object Store

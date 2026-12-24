@@ -128,6 +128,20 @@ Shared CellSettings environment variables matching integrena CellSettings.from_e
     secretKeyRef:
       name: {{ .Values.externalSecrets.databaseSecretName | quote }}
       key: database_url
+- name: INTEGRENA_DB_POOL_SIZE
+  value: {{ .Values.database.pool.size | quote }}
+- name: INTEGRENA_DB_MAX_OVERFLOW
+  value: {{ .Values.database.pool.maxOverflow | quote }}
+- name: INTEGRENA_DB_POOL_RECYCLE_SECONDS
+  value: {{ .Values.database.pool.recycleSeconds | quote }}
+- name: INTEGRENA_DB_POOL_TIMEOUT_SECONDS
+  value: {{ .Values.database.pool.timeoutSeconds | quote }}
+- name: INTEGRENA_DB_COMMAND_TIMEOUT_SECONDS
+  value: {{ .Values.database.pool.commandTimeoutSeconds | quote }}
+{{- if not (kindIs "invalid" .Values.database.pool.statementCacheSize) }}
+- name: INTEGRENA_DB_STATEMENT_CACHE_SIZE
+  value: {{ .Values.database.pool.statementCacheSize | quote }}
+{{- end }}
 {{- if eq .Values.global.tenancyMode "multi_tenant" }}
 - name: INTEGRENA_CONTROL_PLANE_DATABASE_URL
   valueFrom:

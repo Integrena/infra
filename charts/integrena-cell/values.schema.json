@@ -12,6 +12,7 @@
     "gateway",
     "ingress",
     "migrations",
+    "database",
     "workers",
     "optionalComponents",
     "observability"
@@ -232,6 +233,7 @@
         "default": { "$ref": "#/definitions/serviceAccountConfig" },
         "batch": { "$ref": "#/definitions/serviceAccountConfig" },
         "migrator": { "$ref": "#/definitions/serviceAccountConfig" },
+        "dbMaintenance": { "$ref": "#/definitions/serviceAccountConfig" },
         "sftpgo": { "$ref": "#/definitions/serviceAccountConfig" },
         "polaris": { "$ref": "#/definitions/serviceAccountConfig" }
       }
@@ -358,6 +360,68 @@
           "items": { "type": "string", "minLength": 1 }
         },
         "resources": { "$ref": "#/definitions/resourceSpec" }
+      }
+    },
+    "database": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pool", "maintenance"],
+      "properties": {
+        "pool": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "size",
+            "maxOverflow",
+            "recycleSeconds",
+            "timeoutSeconds",
+            "commandTimeoutSeconds"
+          ],
+          "properties": {
+            "size": { "type": "integer", "minimum": 1, "maximum": 200 },
+            "maxOverflow": { "type": "integer", "minimum": 0, "maximum": 200 },
+            "recycleSeconds": { "type": "integer", "minimum": 60, "maximum": 86400 },
+            "timeoutSeconds": { "type": "integer", "minimum": 1, "maximum": 300 },
+            "commandTimeoutSeconds": { "type": "integer", "minimum": 1, "maximum": 600 },
+            "statementCacheSize": { "type": ["integer", "null"], "minimum": 0, "maximum": 4096 }
+          }
+        },
+        "maintenance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "enabled",
+            "schedule",
+            "concurrencyPolicy",
+            "backoffLimit",
+            "activeDeadlineSeconds",
+            "image",
+            "command",
+            "resources"
+          ],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "schedule": {
+              "type": "string",
+              "pattern": "^(@(yearly|annually|monthly|weekly|daily|hourly)|([^\\s]+\\s+){4}[^\\s]+)$"
+            },
+            "timeZone": { "type": "string", "minLength": 1 },
+            "concurrencyPolicy": { "type": "string", "enum": ["Forbid", "Replace", "Allow"] },
+            "successfulJobsHistoryLimit": { "type": "integer", "minimum": 0, "maximum": 20 },
+            "failedJobsHistoryLimit": { "type": "integer", "minimum": 1, "maximum": 20 },
+            "startingDeadlineSeconds": { "type": "integer", "minimum": 60, "maximum": 86400 },
+            "backoffLimit": { "type": "integer", "minimum": 0, "maximum": 10 },
+            "activeDeadlineSeconds": { "type": "integer", "minimum": 60, "maximum": 7200 },
+            "ttlSecondsAfterFinished": { "type": "integer", "minimum": 60 },
+            "image": { "$ref": "#/definitions/imageSpec" },
+            "command": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "type": "string", "minLength": 1 }
+            },
+            "resources": { "$ref": "#/definitions/resourceSpec" }
+          }
+        }
       }
     },
     "workers": {

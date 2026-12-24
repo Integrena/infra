@@ -38,6 +38,7 @@ EXPECTED_ALERT_NAMES = (
     "IntegrenaPodCrashLoopBackOff",
     "IntegrenaPodOomKilled",
     "IntegrenaCertExpiringSoon",
+    "IntegrenaDbMaintenanceJobFailed",
 )
 
 
@@ -53,6 +54,7 @@ def test_alert_specs_cover_all_core_infra_slas() -> None:
     by_name = {spec.name: spec for spec in specs}
     assert "min(" in by_name["IntegrenaPvcUsageCritical"].promql
     assert "max(" not in by_name["IntegrenaPvcUsageCritical"].promql
+    assert "kube_cronjob_status_last_successful_time" in by_name["IntegrenaDbMaintenanceJobFailed"].promql
 
 
 def test_retention_specs_define_bounded_storage_windows() -> None:

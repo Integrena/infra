@@ -106,6 +106,8 @@ serviceAccounts:
     annotations: {}
   migrator:
     annotations: {}
+  dbMaintenance:
+    annotations: {}
   sftpgo:
     annotations: {}
   polaris:
@@ -226,6 +228,46 @@ migrations:
       cpu: "1000m"
       memory: "1Gi"
       ephemeral-storage: "512Mi"
+
+database:
+  pool:
+    size: 10
+    maxOverflow: 20
+    recycleSeconds: 1800
+    timeoutSeconds: 30
+    commandTimeoutSeconds: 30
+    # Set to 0 when routing through PgBouncer / RDS Proxy transaction pooling (auto-0 in multi_tenant mode).
+    statementCacheSize: null
+  maintenance:
+    enabled: true
+    # Daily at 02:15 UTC: pre-creates 3 months ahead of audit_log/trace_events partitions and purges expired ledger rows.
+    schedule: "15 2 * * *"
+    timeZone: "Etc/UTC"
+    concurrencyPolicy: "Forbid"
+    successfulJobsHistoryLimit: 3
+    failedJobsHistoryLimit: 3
+    startingDeadlineSeconds: 600
+    backoffLimit: 2
+    activeDeadlineSeconds: 1800
+    ttlSecondsAfterFinished: 86400
+    image:
+      registry: ""
+      repository: integrena-runtime
+      tag: "0.2.0"
+      digest: ""
+    command:
+      - "python"
+      - "-m"
+      - "database.maintenance"
+    resources:
+      requests:
+        cpu: "250m"
+        memory: "512Mi"
+        ephemeral-storage: "256Mi"
+      limits:
+        cpu: "1000m"
+        memory: "1Gi"
+        ephemeral-storage: "512Mi"
 
 workers:
   image:

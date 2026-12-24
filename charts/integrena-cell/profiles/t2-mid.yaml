@@ -71,6 +71,11 @@ workers:
 authzManifest:
   enabled: true
 
+database:
+  pool:
+    size: 8
+    maxOverflow: 12
+
 observability:
   serviceMonitor:
     enabled: true

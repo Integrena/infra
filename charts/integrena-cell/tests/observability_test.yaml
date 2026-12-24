@@ -87,3 +87,26 @@ tests:
             for: "2m"
             labels:
               severity: "critical"
+
+  - it: renders IntegrenaDbMaintenanceJobFailed alert when database.maintenance.enabled is true
+    template: observability.yaml
+    set:
+      observability.prometheusRules.enabled: true
+      database.maintenance.enabled: true
+    asserts:
+      - contains:
+          path: spec.groups[0].rules
+          content:
+            alert: IntegrenaDbMaintenanceJobFailed
+            expr: >-
+              (max(kube_job_status_start_time{job_name=~"RELEASE-NAME-db-maintenance-.*"} * on(job_name) group_left() (kube_job_status_failed > 0))
+              - (max(kube_cronjob_status_last_successful_time{cronjob="RELEASE-NAME-db-maintenance"}) or vector(0))) > 0
+            for: 5m
+            labels:
+              severity: critical
+              bulkhead: "db-maintenance"
+              cell_id: "reference-sandbox"
+              tenancy_mode: "dedicated"
+            annotations:
+              summary: "Integrena PostgreSQL maintenance CronJob failed"
+              description: "The latest RELEASE-NAME-db-maintenance CronJob run failed for reference-sandbox; inspect logs to prevent unpartitioned overflow or stale ledger growth."

@@ -156,6 +156,19 @@
       "silenceMinutes": 60,
       "description": "A cert-manager TLS/mTLS certificate will expire in fewer than 14 days.",
       "remediationHint": "Inspect cert-manager Certificate and ClusterIssuer status (OpenBao PKI / Private CA) via kubectl or diag_bundle.py."
+    },
+    {
+      "name": "IntegrenaDbMaintenanceJobFailed",
+      "component": "postgresql",
+      "severity": "critical",
+      "streamName": "kube_job_status_failed",
+      "promql": "max(kube_job_status_start_time{job_name=~\".*-db-maintenance-.*\"} * on(job_name) group_left() (kube_job_status_failed > 0)) - (max(kube_cronjob_status_last_successful_time{cronjob=~\".*-db-maintenance\"}) or vector(0))",
+      "operator": ">",
+      "threshold": 0,
+      "periodMinutes": 5,
+      "silenceMinutes": 30,
+      "description": "The latest scheduled Integrena PostgreSQL maintenance CronJob (partition pre-creation and chunked retention) failed without a subsequent successful run.",
+      "remediationHint": "Inspect the failed *-db-maintenance-* pod logs in OpenObserve or via kubectl logs to prevent future audit_log/trace_events rows spilling into default partitions."
     }
   ]
 }
