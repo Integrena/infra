@@ -68,6 +68,10 @@ def test_helm_schema_requires_gateway_parent_refs_when_enabled() -> None:
         ({"global": {"enabledModules": "energy,,foo"}},),
         ({"global": {"tenancyMode": "hybrid"}},),
         ({"global": {"tenancyMode": "single_tenant"}},),
+        ({"database": {"pool": {"size": 0}}},),
+        ({"database": {"pool": {"statementCacheSize": -1}}},),
+        ({"database": {"maintenance": {"concurrencyPolicy": "InvalidPolicy"}}},),
+        ({"database": {"maintenance": {"schedule": "every day"}}},),
     ],
     ids=[
         "root-user",
@@ -78,6 +82,10 @@ def test_helm_schema_requires_gateway_parent_refs_when_enabled() -> None:
         "invalid-module-empty-csv-entry",
         "invalid-tenancy-mode",
         "deprecated-single-tenant-alias",
+        "zero-db-pool-size",
+        "negative-statement-cache-size",
+        "invalid-cronjob-concurrency-policy",
+        "invalid-cronjob-schedule",
     ],
 )
 def test_helm_schema_rejects_insecure_override(override: dict[str, object]) -> None:
@@ -208,3 +216,17 @@ def test_helm_profiles_enforce_autoscaling_pdb_bounds(profile_name: str) -> None
             assert cfg["minAvailable"] < cfg["replicaCount"], (
                 f"{profile_name} {pool}: minAvailable ({cfg['minAvailable']}) blocks drains at replicaCount ({cfg['replicaCount']})"
             )
+
+
+@pytest.mark.parametrize("tier_file", ["t3-large.yaml", "t4-mega.yaml"])
+def test_large_tier_profiles_configure_pgbouncer_safe_pool_settings(tier_file: str) -> None:
+    base = load_base_values()
+    override: object = yaml.safe_load((PROFILES_DIR / tier_file).read_text(encoding="utf-8"))
+    assert isinstance(override, dict)
+    merged = deep_merge(base, override)
+    db_cfg = merged["database"]
+    assert isinstance(db_cfg, dict)
+    pool = db_cfg["pool"]
+    assert isinstance(pool, dict)
+    assert pool["statementCacheSize"] == 0
+    assert isinstance(pool["size"], int) and pool["size"] <= 5

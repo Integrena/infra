@@ -81,6 +81,21 @@ spec:
             description: "Available egress worker pods for '{{ .slug }}' dropped below {{ .minAvailable }} for {{ $.Values.global.cellId }}."
         {{- end }}
         {{- end }}
+        {{- if .Values.database.maintenance.enabled }}
+        - alert: IntegrenaDbMaintenanceJobFailed
+          expr: >-
+            (max(kube_job_status_start_time{job_name=~"{{ .Release.Name }}-db-maintenance-.*"} * on(job_name) group_left() (kube_job_status_failed > 0))
+            - (max(kube_cronjob_status_last_successful_time{cronjob="{{ .Release.Name }}-db-maintenance"}) or vector(0))) > 0
+          for: 5m
+          labels:
+            severity: critical
+            bulkhead: "db-maintenance"
+            cell_id: {{ .Values.global.cellId | quote }}
+            tenancy_mode: {{ .Values.global.tenancyMode | quote }}
+          annotations:
+            summary: "Integrena PostgreSQL maintenance CronJob failed"
+            description: "The latest {{ .Release.Name }}-db-maintenance CronJob run failed for {{ .Values.global.cellId }}; inspect logs to prevent unpartitioned overflow or stale ledger growth."
+        {{- end }}
         {{- with .Values.observability.prometheusRules.customRules }}
         {{- toYaml . | nindent 8 }}
         {{- end }}

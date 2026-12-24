@@ -9,7 +9,7 @@ tests:
       optionalComponents.polarisIcebergCatalog.enabled: true
     asserts:
       - hasDocuments:
-          count: 11
+          count: 12
       - isKind:
           of: NetworkPolicy
         documentIndex: 0
@@ -21,12 +21,16 @@ tests:
         documentIndex: 0
       - equal:
           path: metadata.labels["integrena.io/bulkhead"]
-          value: sftpgo
+          value: db-maintenance
         documentIndex: 9
       - equal:
           path: metadata.labels["integrena.io/bulkhead"]
-          value: polaris
+          value: sftpgo
         documentIndex: 10
+      - equal:
+          path: metadata.labels["integrena.io/bulkhead"]
+          value: polaris
+        documentIndex: 11
 
   - it: allows observability scrape ingress on api when serviceMonitor is enabled
     template: network-policy-bulkhead.yaml
@@ -56,11 +60,11 @@ tests:
               memory: "1Gi"
     asserts:
       - hasDocuments:
-          count: 10
+          count: 11
       - equal:
           path: metadata.labels["integrena.io/bulkhead"]
           value: egress
-        documentIndex: 9
+        documentIndex: 10
 
   - it: restricts api and web ingress strictly to gatewayNamespaceSelector when gateway is enabled
     template: network-policy-bulkhead.yaml
@@ -95,3 +99,28 @@ tests:
               matchLabels:
                 kubernetes.io/metadata.name: ingress-nginx
         documentIndex: 3
+
+  - it: restricts db-maintenance CronJob egress strictly to PostgreSQL 5432
+    template: network-policy-bulkhead.yaml
+    asserts:
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-bulkhead-db-maintenance
+        documentIndex: 9
+      - equal:
+          path: spec.policyTypes
+          value:
+            - Egress
+        documentIndex: 9
+      - equal:
+          path: spec.egress[0].ports[0].port
+          value: 5432
+        documentIndex: 9
+
+  - it: omits db-maintenance NetworkPolicy when database.maintenance.enabled is false
+    template: network-policy-bulkhead.yaml
+    set:
+      database.maintenance.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 9

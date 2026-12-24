@@ -108,6 +108,13 @@ optionalComponents:
 authzManifest:
   enabled: true
 
+# Mega-scale pod concurrency (40–150+ pods): enforce small per-pod pools routed through PgBouncer / RDS Proxy transaction pooling.
+database:
+  pool:
+    size: 4
+    maxOverflow: 4
+    statementCacheSize: 0
+
 observability:
   serviceMonitor:
     enabled: true

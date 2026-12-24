@@ -136,6 +136,7 @@ def test_network_policy_templates_have_zero_peerless_egress_rules() -> None:
     for raw in (netpol_tpl, helpers_tpl):
         assert "\n    - ports:\n" not in raw, "Peerless egress rule ('- ports:' without 'to:') is prohibited"
     for policy in (
+        "bulkhead-db-maintenance",
         "bulkhead-sftpgo",
         "bulkhead-polaris",
         "bulkhead-stream",
@@ -147,3 +148,38 @@ def test_network_policy_templates_have_zero_peerless_egress_rules() -> None:
         assert policy in netpol_tpl
     assert ".Values.observability.serviceMonitor.enabled" in netpol_tpl
     assert "port: 9098" in helpers_tpl
+
+
+def test_db_maintenance_cronjob_and_pool_env_contracts() -> None:
+    helpers_tpl = (CHART_DIR / "templates" / "_helpers.tpl").read_text(encoding="utf-8")
+    cron_tpl = (CHART_DIR / "templates" / "db-maintenance-cronjob.yaml").read_text(encoding="utf-8")
+    sa_tpl = (CHART_DIR / "templates" / "serviceaccounts.yaml").read_text(encoding="utf-8")
+    obs_tpl = (CHART_DIR / "templates" / "observability.yaml").read_text(encoding="utf-8")
+    base = load_base_values()
+
+    for env_key in (
+        "INTEGRENA_DB_POOL_SIZE",
+        "INTEGRENA_DB_MAX_OVERFLOW",
+        "INTEGRENA_DB_POOL_RECYCLE_SECONDS",
+        "INTEGRENA_DB_POOL_TIMEOUT_SECONDS",
+        "INTEGRENA_DB_COMMAND_TIMEOUT_SECONDS",
+        "INTEGRENA_DB_STATEMENT_CACHE_SIZE",
+    ):
+        assert env_key in helpers_tpl, f"_helpers.tpl missing {env_key}"
+
+    assert "kind: CronJob" in cron_tpl
+    assert "serviceAccountName: {{ .Release.Name }}-db-maintenance" in cron_tpl
+    assert "automountServiceAccountToken: false" in cron_tpl
+    assert 'include "integrena-cell.commonEnv"' in cron_tpl
+    assert 'include "integrena-cell.podSecurityContext"' in cron_tpl
+    assert 'include "integrena-cell.containerSecurityContext"' in cron_tpl
+    assert '"db-maintenance"' in sa_tpl
+    assert "IntegrenaDbMaintenanceJobFailed" in obs_tpl
+
+    db_cfg = base["database"]
+    assert isinstance(db_cfg, dict)
+    assert db_cfg["maintenance"]["enabled"] is True
+    assert db_cfg["maintenance"]["concurrencyPolicy"] == "Forbid"
+    assert db_cfg["maintenance"]["command"] == ["python", "-m", "database.maintenance"]
+    assert db_cfg["pool"]["size"] == 10
+    assert db_cfg["pool"]["statementCacheSize"] is None
