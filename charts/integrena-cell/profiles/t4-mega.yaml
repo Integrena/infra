@@ -1,0 +1,114 @@
+# T4 — Mega / Sovereign Utility Sizing Profile (15M+ meters · National / Multi-OpCo)
+# Full HA bulkheads, multi-vendor rate-limited egress pools, high-throughput AMI & storm workers.
+global:
+  utilityId: "t4-mega-sovereign"
+  env: "prod"
+
+api:
+  autoscalingEnabled: true
+  replicaCount: 6
+  minReplicas: 6
+  maxReplicas: 30
+  minAvailable: 4
+  resources:
+    requests:
+      cpu: "1000m"
+      memory: "2Gi"
+      ephemeral-storage: "512Mi"
+    limits:
+      cpu: "4000m"
+      memory: "4Gi"
+      ephemeral-storage: "1Gi"
+
+web:
+  replicaCount: 4
+  minAvailable: 2
+
+gateway:
+  enabled: true
+  parentRefs:
+    - name: "integrena-internal-gateway"
+      namespace: "envoy-gateway-system"
+      sectionName: "https"
+  hostnames:
+    - "ops.mega-sovereign.internal"
+
+workers:
+  stream:
+    autoscalingEnabled: true
+    replicaCount: 8
+    minReplicas: 8
+    maxReplicas: 60
+    minAvailable: 4
+    keda:
+      enabled: true
+      topic: "energy.outages.realtime"
+      consumerGroup: "integrena-stream-workers"
+      lagThreshold: "500"
+  critical:
+    autoscalingEnabled: true
+    replicaCount: 8
+    minReplicas: 8
+    maxReplicas: 40
+    minAvailable: 4
+  default:
+    replicaCount: 6
+    minAvailable: 4
+  batch:
+    replicaCount: 10
+    minAvailable: 6
+    resources:
+      requests:
+        cpu: "4000m"
+        memory: "16Gi"
+        ephemeral-storage: "4Gi"
+      limits:
+        cpu: "8000m"
+        memory: "24Gi"
+        ephemeral-storage: "8Gi"
+  egress:
+    - slug: "hes-north"
+      replicaCount: 4
+      minAvailable: 2
+      maxRequestsPerSecond: 40
+      resources:
+        requests:
+          cpu: "500m"
+          memory: "1Gi"
+          ephemeral-storage: "256Mi"
+        limits:
+          cpu: "2000m"
+          memory: "2Gi"
+          ephemeral-storage: "512Mi"
+    - slug: "hes-south"
+      replicaCount: 4
+      minAvailable: 2
+      maxRequestsPerSecond: 40
+      resources:
+        requests:
+          cpu: "500m"
+          memory: "1Gi"
+          ephemeral-storage: "256Mi"
+        limits:
+          cpu: "2000m"
+          memory: "2Gi"
+          ephemeral-storage: "512Mi"
+
+optionalComponents:
+  sftpgo:
+    enabled: true
+    replicaCount: 3
+  polarisIcebergCatalog:
+    enabled: true
+    replicaCount: 3
+  clickhouseHotSink:
+    enabled: true
+
+authzManifest:
+  enabled: true
+
+observability:
+  serviceMonitor:
+    enabled: true
+  prometheusRules:
+    enabled: true

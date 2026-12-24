@@ -10,7 +10,9 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "1"
 spec:
+  {{- if not .Values.api.autoscalingEnabled }}
   replicas: {{ .Values.api.replicaCount }}
+  {{- end }}
   {{- include "integrena-cell.rollingUpdateSpec" . | nindent 2 }}
   selector:
     matchLabels:
@@ -129,5 +131,30 @@ spec:
     matchLabels:
       app.kubernetes.io/name: integrena-api
       app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end }}
+{{- if .Values.api.autoscalingEnabled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ .Release.Name }}-api
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    app.kubernetes.io/name: integrena-api
+    integrena.io/bulkhead: api
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ .Release.Name }}-api
+  minReplicas: {{ .Values.api.minReplicas }}
+  maxReplicas: {{ .Values.api.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ .Values.api.targetCpuUtilizationPercentage }}
 {{- end }}
 {{- end }}

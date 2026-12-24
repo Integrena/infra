@@ -1,0 +1,66 @@
+name: FinOps Cost Diff (Infracost)
+
+on:
+  pull_request:
+    branches: [development, main]
+    paths:
+      - "providers/**"
+      - "terragrunt/**"
+      - "infracost.yml"
+      - ".github/workflows/infracost.yml"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: infracost-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  infracost:
+    name: OpenTofu Monthly Cost Diff
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout PR head
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Check if INFRACOST_API_KEY secret is configured
+        id: check_key
+        shell: bash
+        env:
+          HAS_KEY: ${{ secrets.INFRACOST_API_KEY != '' }}
+        run: |
+          echo "enabled=${HAS_KEY}" >> "${GITHUB_OUTPUT}"
+          if [[ "${HAS_KEY}" != "true" ]]; then
+            echo "INFRACOST_API_KEY secret not set; skipping live cost diff gracefully."
+          fi
+
+      - name: Setup Infracost
+        if: steps.check_key.outputs.enabled == 'true'
+        uses: infracost/actions/setup@e9d6e6cd65e168e76b0de50ff9957d2fe8bb1832 # v3
+        with:
+          api-key: ${{ secrets.INFRACOST_API_KEY }}
+
+      - name: Generate Infracost breakdown for PR head
+        if: steps.check_key.outputs.enabled == 'true'
+        env:
+          TF_VAR_postgres_admin_password: "infracost-ephemeral-ci-only"
+        run: |
+          infracost breakdown \
+            --config-file=infracost.yml \
+            --format=json \
+            --out-file=/tmp/infracost.json
+
+      - name: Post Infracost PR comment
+        if: steps.check_key.outputs.enabled == 'true'
+        run: |
+          infracost comment github \
+            --path=/tmp/infracost.json \
+            --repo="${{ github.repository }}" \
+            --github-token="${{ secrets.GITHUB_TOKEN }}" \
+            --pull-request="${{ github.event.pull_request.number }}" \
+            --behavior=update

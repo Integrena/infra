@@ -139,3 +139,28 @@ tests:
       - isKind:
           of: Deployment
         documentIndex: 0
+
+  - it: renders HorizontalPodAutoscaler and omits static replicas when api.autoscalingEnabled is true
+    template: api-deployment.yaml
+    set:
+      api.autoscalingEnabled: true
+      api.minReplicas: 2
+      api.maxReplicas: 10
+      api.minAvailable: 1
+    asserts:
+      - hasDocuments:
+          count: 3
+      - isNull:
+          path: spec.replicas
+        documentIndex: 0
+      - isKind:
+          of: HorizontalPodAutoscaler
+        documentIndex: 2
+      - equal:
+          path: spec.minReplicas
+          value: 2
+        documentIndex: 2
+      - equal:
+          path: spec.maxReplicas
+          value: 10
+        documentIndex: 2

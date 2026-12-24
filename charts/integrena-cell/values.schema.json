@@ -9,6 +9,7 @@
     "externalSecrets",
     "api",
     "web",
+    "gateway",
     "ingress",
     "migrations",
     "workers",
@@ -122,6 +123,7 @@
         "readOnlyRootFilesystem": { "type": "boolean", "const": true },
         "dnsNamespaceSelector": { "$ref": "#/definitions/labelSelector" },
         "ingressNamespaceSelector": { "$ref": "#/definitions/labelSelector" },
+        "gatewayNamespaceSelector": { "$ref": "#/definitions/labelSelector" },
         "platformNamespaceSelector": { "$ref": "#/definitions/labelSelector" },
         "observabilityNamespaceSelector": { "$ref": "#/definitions/labelSelector" },
         "databaseEgressCidrs": { "$ref": "#/definitions/cidrList" },
@@ -234,8 +236,12 @@
       "required": ["enabled", "replicaCount", "image", "service", "resources"],
       "properties": {
         "enabled": { "type": "boolean" },
+        "autoscalingEnabled": { "type": "boolean" },
         "replicaCount": { "type": "integer", "minimum": 1 },
+        "minReplicas": { "type": "integer", "minimum": 1 },
+        "maxReplicas": { "type": "integer", "minimum": 1 },
         "minAvailable": { "type": "integer", "minimum": 0 },
+        "targetCpuUtilizationPercentage": { "type": "integer", "minimum": 1, "maximum": 100 },
         "image": { "$ref": "#/definitions/imageSpec" },
         "service": {
           "type": "object",
@@ -245,7 +251,8 @@
             "port": { "type": "integer", "minimum": 1024, "maximum": 65535 }
           }
         },
-        "resources": { "$ref": "#/definitions/resourceSpec" }
+        "resources": { "$ref": "#/definitions/resourceSpec" },
+        "extraEnv": { "type": "array" }
       }
     },
     "web": {
@@ -265,6 +272,47 @@
           }
         },
         "resources": { "$ref": "#/definitions/resourceSpec" }
+      }
+    },
+    "gateway": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "parentRefs", "hostnames"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "parentRefs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name"],
+            "properties": {
+              "group": { "type": "string" },
+              "kind": { "type": "string" },
+              "name": { "type": "string", "minLength": 1 },
+              "namespace": { "type": "string", "minLength": 1 },
+              "sectionName": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "hostnames": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "annotations": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      },
+      "if": {
+        "properties": { "enabled": { "const": true } },
+        "required": ["enabled"]
+      },
+      "then": {
+        "properties": {
+          "parentRefs": { "minItems": 1 },
+          "hostnames": { "minItems": 1 }
+        }
       }
     },
     "ingress": {
@@ -515,5 +563,21 @@
         }
       }
     }
+  },
+  "not": {
+    "description": "Enable either gateway (Gateway API HTTPRoute) or legacy ingress, never both simultaneously.",
+    "properties": {
+      "gateway": {
+        "type": "object",
+        "required": ["enabled"],
+        "properties": { "enabled": { "const": true } }
+      },
+      "ingress": {
+        "type": "object",
+        "required": ["enabled"],
+        "properties": { "enabled": { "const": true } }
+      }
+    },
+    "required": ["gateway", "ingress"]
   }
 }

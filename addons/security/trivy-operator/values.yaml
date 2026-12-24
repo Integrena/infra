@@ -1,0 +1,44 @@
+# Hardened Trivy Operator Helm Values (Air-Gap Offline CVE DB Mirror + Restricted PSS)
+# Chart: aquasecurity/trivy-operator (installed in L3 namespace 'trivy-system')
+operator:
+  scanJobsConcurrentLimit: 3
+  vulnerabilityScannerEnabled: true
+  configAuditScannerEnabled: true
+  exposedSecretScannerEnabled: true
+  rbacAssessmentScannerEnabled: true
+  infraAssessmentScannerEnabled: true
+  clusterComplianceEnabled: true
+  metricsVulnIdEnabled: false
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10000
+  runAsGroup: 10000
+  fsGroup: 10000
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+trivy:
+  # For air-gapped utilities, mirror trivy-db and trivy-java-db OCI artifacts into the local Harbor/private registry.
+  dbRepository: "ghcr.io/aquasecurity/trivy-db"
+  javaDbRepository: "ghcr.io/aquasecurity/trivy-java-db"
+  dbRepositoryInsecure: false
+  ignoreUnfixed: true
+  severity: "HIGH,CRITICAL"
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "256Mi"
+    limits:
+      cpu: "500m"
+      memory: "1Gi"
+
+serviceMonitor:
+  enabled: true

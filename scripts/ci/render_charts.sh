@@ -102,12 +102,13 @@ for chart in "${CHARTS[@]}"; do
     helm template "default-${chart}" "${chart_dir}" > "${OUT_DIR}/${chart}-default.yaml"
   fi
 
-  for values_file in "${chart_dir}"/ci/*.yaml; do
+  for values_file in "${chart_dir}"/ci/*.yaml "${chart_dir}"/profiles/*.yaml; do
+    parent_dir="$(basename "$(dirname "${values_file}")")"
     profile="$(basename "${values_file}" .yaml)"
     if [[ "${DO_LINT}" == "true" ]]; then
       helm lint --strict "${chart_dir}" -f "${values_file}"
     fi
-    helm template "${chart}-${profile}" "${chart_dir}" -f "${values_file}" > "${OUT_DIR}/${chart}-${profile}.yaml"
+    helm template "${chart}-${profile}" "${chart_dir}" -f "${values_file}" > "${OUT_DIR}/${chart}-${parent_dir}-${profile}.yaml"
   done
 done
 

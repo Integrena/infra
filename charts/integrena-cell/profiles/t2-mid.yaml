@@ -1,0 +1,77 @@
+# T2 — Mid-Size Utility Sizing Profile (250K – 2M meters · Regional Utility)
+# Enables API HPA + KEDA Kafka lag autoscaling on stream workers.
+global:
+  utilityId: "t2-mid-utility"
+  env: "prod"
+
+api:
+  autoscalingEnabled: true
+  replicaCount: 3
+  minReplicas: 3
+  maxReplicas: 12
+  minAvailable: 2
+  resources:
+    requests:
+      cpu: "500m"
+      memory: "1Gi"
+      ephemeral-storage: "256Mi"
+    limits:
+      cpu: "1500m"
+      memory: "2Gi"
+      ephemeral-storage: "512Mi"
+
+web:
+  replicaCount: 3
+  minAvailable: 2
+
+gateway:
+  enabled: true
+  parentRefs:
+    - name: "integrena-internal-gateway"
+      namespace: "envoy-gateway-system"
+      sectionName: "https"
+  hostnames:
+    - "ops.mid-utility.internal"
+
+workers:
+  stream:
+    autoscalingEnabled: true
+    replicaCount: 3
+    minReplicas: 3
+    maxReplicas: 20
+    minAvailable: 2
+    keda:
+      enabled: true
+      topic: "energy.outages.realtime"
+      consumerGroup: "integrena-stream-workers"
+      lagThreshold: "500"
+  critical:
+    autoscalingEnabled: true
+    replicaCount: 3
+    minReplicas: 3
+    maxReplicas: 15
+    minAvailable: 2
+  default:
+    replicaCount: 3
+    minAvailable: 2
+  batch:
+    replicaCount: 3
+    minAvailable: 2
+    resources:
+      requests:
+        cpu: "2000m"
+        memory: "4Gi"
+        ephemeral-storage: "2Gi"
+      limits:
+        cpu: "4000m"
+        memory: "8Gi"
+        ephemeral-storage: "4Gi"
+
+authzManifest:
+  enabled: true
+
+observability:
+  serviceMonitor:
+    enabled: true
+  prometheusRules:
+    enabled: true

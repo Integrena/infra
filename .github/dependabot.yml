@@ -40,10 +40,14 @@ updates:
 
   - package-ecosystem: terraform
     directories:
-      - /providers/aws
-      - /providers/azure
-      - /providers/gcp
-      - /providers/oci
+      - /providers/aws/foundation
+      - /providers/aws/data
+      - /providers/azure/foundation
+      - /providers/azure/data
+      - /providers/gcp/foundation
+      - /providers/gcp/data
+      - /providers/oci/foundation
+      - /providers/oci/data
       - /providers/onprem
     target-branch: development
     schedule:

@@ -1,0 +1,56 @@
+# Offline-Native Supply-Chain Verification Policy (Kyverno ClusterPolicy Reference Template)
+# Verifies all Integrena container images locally using the pinned KMS Cosign public key
+# with zero outbound internet / public Rekor lookups — identical across Cloud BYOC and Air-Gapped On-Prem.
+#
+# Deployment Note:
+#   Defaults to 'Audit' in the shared infra reference template so syncing without a pinned key
+#   cannot break cluster admission. Each utility overlays its pinned cosign.pub in
+#   utility-<customer>/deploy/addons/security/kyverno/ and patches validationFailureAction to 'Enforce'.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: integrena-verify-signed-images
+  annotations:
+    policies.kyverno.io/title: Verify Integrena Signed Images (Offline Cosign Key)
+    policies.kyverno.io/category: Supply Chain Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: >-
+      Verifies Cosign signatures offline against Integrena's pinned public verification key
+      across all integrena-* namespaces with zero outbound Rekor lookups.
+spec:
+  validationFailureAction: Audit
+  background: true
+  webhookTimeoutSeconds: 15
+  failurePolicy: Fail
+  rules:
+    - name: verify-integrena-cosign-signature-offline
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - "integrena-*"
+      verifyImages:
+        - imageReferences:
+            - "ghcr.io/integrena/*"
+            - "*/integrena-api*"
+            - "*/integrena-web*"
+            - "*/integrena-runtime*"
+            - "*/integrena-observability-provisioner*"
+          verifyDigest: true
+          mutateDigest: true
+          required: true
+          attestors:
+            - count: 1
+              entries:
+                - keys:
+                    # Overlay with the released Integrena KMS Cosign public key (cosign.pub) in utility-<customer>.
+                    publicKeys: |-
+                      -----BEGIN PUBLIC KEY-----
+                      REPLACE_WITH_PINNED_INTEGRENA_COSIGN_PUBLIC_KEY
+                      -----END PUBLIC KEY-----
+                    rekor:
+                      ignoreTlog: true
+                    ctlog:
+                      ignoreSCT: true

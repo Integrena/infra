@@ -7,7 +7,7 @@ import json
 import jsonschema
 import pytest
 import yaml
-from _contract_helpers import CHART_DIR, deep_merge, load_base_values, load_schema
+from _contract_helpers import CHART_DIR, PROFILES_DIR, deep_merge, load_base_values, load_schema
 
 
 @pytest.mark.parametrize("profile_name", ["dev-values.yaml", "prod-values.yaml", "onprem-values.yaml"])
@@ -17,6 +17,58 @@ def test_helm_values_profiles_conform_to_strict_json_schema(profile_name: str) -
     override: object = yaml.safe_load((CHART_DIR / "ci" / profile_name).read_text(encoding="utf-8"))
     assert isinstance(override, dict)
     jsonschema.validate(instance=deep_merge(base, override), schema=schema)
+
+
+@pytest.mark.parametrize("tier_file", ["t1-small.yaml", "t2-mid.yaml", "t3-large.yaml", "t4-mega.yaml"])
+def test_tshirt_sizing_profiles_conform_to_schema_pdb_bounds(tier_file: str) -> None:
+    schema = load_schema()
+    base = load_base_values()
+    override: object = yaml.safe_load((PROFILES_DIR / tier_file).read_text(encoding="utf-8"))
+    assert isinstance(override, dict)
+    merged = deep_merge(base, override)
+    jsonschema.validate(instance=merged, schema=schema)
+    assert merged["gateway"]["enabled"] is True
+    assert merged["ingress"]["enabled"] is False
+    api_cfg = merged["api"]
+    assert api_cfg["autoscalingEnabled"] is True
+    assert api_cfg["minReplicas"] <= api_cfg["maxReplicas"]
+    assert api_cfg["minAvailable"] < api_cfg["minReplicas"]
+    for pool in ("stream", "critical", "default", "batch"):
+        cfg = merged["workers"][pool]
+        keda_enabled = isinstance(cfg.get("keda"), dict) and cfg["keda"].get("enabled") is True
+        if cfg.get("autoscalingEnabled") is True or keda_enabled:
+            assert cfg["minReplicas"] <= cfg["maxReplicas"]
+            assert cfg["minAvailable"] < cfg["minReplicas"]
+        else:
+            assert cfg["minAvailable"] < cfg["replicaCount"]
+
+
+def test_helm_schema_rejects_simultaneous_gateway_ingress() -> None:
+    schema = load_schema()
+    base = load_base_values()
+    merged = deep_merge(base, {"gateway": {"enabled": True}, "ingress": {"enabled": True}})
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(instance=merged, schema=schema)
+
+
+def test_helm_schema_requires_gateway_parent_refs_when_enabled() -> None:
+    schema = load_schema()
+    base = load_base_values()
+    merged = deep_merge(base, {"gateway": {"enabled": True, "parentRefs": [], "hostnames": []}})
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(instance=merged, schema=schema)
+
+
+def test_httproute_ingress_templates_enforce_symmetric_mutual_exclusion() -> None:
+    httproute_tpl = (CHART_DIR / "templates" / "httproute.yaml").read_text(encoding="utf-8")
+    ingress_tpl = (CHART_DIR / "templates" / "ingress.yaml").read_text(encoding="utf-8")
+    api_tpl = (CHART_DIR / "templates" / "api-deployment.yaml").read_text(encoding="utf-8")
+    assert "apiVersion: gateway.networking.k8s.io/v1" in httproute_tpl
+    assert "kind: HTTPRoute" in httproute_tpl
+    assert "mutually exclusive" in httproute_tpl
+    assert "mutually exclusive" in ingress_tpl
+    assert "kind: HorizontalPodAutoscaler" in api_tpl
+    assert "autoscaling/v2" in api_tpl
 
 
 @pytest.mark.parametrize(

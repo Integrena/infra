@@ -1,0 +1,32 @@
+# Scheduled Cluster & Non-DB PVC DR Backup (Velero Schedule)
+# Explicitly excludes live PostgreSQL and Kafka stateful volumes (owned natively by L2 PG PITR & Kafka replication).
+apiVersion: velero.io/v1
+kind: Schedule
+metadata:
+  name: integrena-cell-daily-dr
+  namespace: velero
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+    integrena.io/lifecycle-layer: L6-dr
+spec:
+  schedule: "0 3 * * *"
+  useOwnerReferencesInBackup: false
+  template:
+    includedNamespaces:
+      - integrena-prod
+      - observability
+      - argocd
+      - cert-manager
+    excludedResources:
+      - events
+      - events.events.k8s.io
+    labelSelector:
+      matchExpressions:
+        - key: integrena.io/dr-engine
+          operator: NotIn
+          values:
+            - postgresql-pitr
+            - kafka-replicated
+    defaultVolumesToFsBackup: true
+    storageLocation: default
+    ttl: 720h0m0s # 30 days retention

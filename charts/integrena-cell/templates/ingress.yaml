@@ -1,3 +1,6 @@
+{{- if and .Values.gateway.enabled .Values.ingress.enabled }}
+{{- fail "gateway.enabled and ingress.enabled are mutually exclusive; enable Gateway API HTTPRoute OR legacy Ingress, not both" }}
+{{- end }}
 {{- if .Values.ingress.enabled }}
 {{- $tlsSecret := required "ingress.tlsSecretName is required when ingress.enabled=true (TLS-only Ops Cockpit law)" .Values.ingress.tlsSecretName }}
 apiVersion: networking.k8s.io/v1

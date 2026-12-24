@@ -95,13 +95,13 @@ utility-acme-power/
 │   │   ├── values-dev.yaml
 │   │   ├── values-qa.yaml
 │   │   └── values-prod.yaml               # Points to AWS / Azure / On-Prem endpoints & ESO SecretStore
-│   └── infra/                             # Thin bootstrap calling ONE provider from infra==1.2.0
-│       └── main.tf (or __main__.py)       #   e.g. providers/aws  OR  providers/azure  OR  providers/onprem
+│   └── infra/                             # Terragrunt L1/L2 stacks calling ONE provider from infra==1.2.0
+│       └── foundation/ + data/            #   e.g. providers/aws/{foundation,data} OR azure/{foundation,data} OR onprem
 ```
 
 ### Example: Same Utility App Deploying to On-Prem Data Center vs. AWS vs. Azure
-* **Utility A (AWS):** Runs `providers/aws` (provisions EKS, RDS, MSK, S3 WORM) → runs `helm upgrade --install acme oci://.../integrena-cell --version 1.2.0 -f values-prod.yaml`.
-* **Utility B (Azure):** Runs `providers/azure` (provisions AKS, PG Flex, Event Hubs, Blob/Key Vault) → runs the **exact same `integrena-cell` Helm chart**!
+* **Utility A (AWS):** Runs `providers/aws/foundation` (VPC/KMS/EKS) + `providers/aws/data` (RDS/MSK/S3 WORM) → runs `helm upgrade --install acme oci://.../integrena-cell --version 1.2.0 -f values-prod.yaml`.
+* **Utility B (Azure):** Runs `providers/azure/foundation` (VNet/KV/AKS) + `providers/azure/data` (PG Flex/Event Hubs/ADLS WORM) → runs the **exact same `integrena-cell` Helm chart**!
 * **Utility C (Air-Gapped India/EU Private Data Center):** Imports offline signed bundle tarball into internal Harbor registry → runs `providers/onprem` (CloudNativePG + Redpanda/Strimzi + MinIO WORM + OpenBao + Keycloak) → runs the **exact same `integrena-cell` Helm chart** with **zero internet access**!
 
 ---

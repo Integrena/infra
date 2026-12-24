@@ -76,6 +76,14 @@ jobs:
               - 'providers/onprem/**'
             gitops_airgap:
               - 'gitops/**'
+              - 'addons/**'
+              - 'terragrunt/**'
+              - 'infracost.yml'
+              - 'release-please-config.json'
+              - '.release-please-manifest.json'
+              - 'Justfile'
+              - 'Tiltfile'
+              - '.pre-commit-config.yaml'
               - 'airgap-bundle/**'
               - 'tests/**'
               - 'scripts/**'
@@ -106,7 +114,7 @@ jobs:
             HELM="true"
             OBS="true"
             CONTRACTS="true"
-            PROVIDERS='["aws","azure","gcp","oci","onprem"]'
+            PROVIDERS='["aws/foundation","aws/data","azure/foundation","azure/data","gcp/foundation","gcp/data","oci/foundation","oci/data","onprem"]'
           else
             WORKFLOWS="${F_WORKFLOWS:-false}"
             DOCS="${F_DOCS:-false}"
@@ -123,10 +131,10 @@ jobs:
               --arg oci "${F_OCI:-false}" \
               --arg onprem "${F_ONPREM:-false}" \
               '[]
-              + (if $aws == "true" then ["aws"] else [] end)
-              + (if $azure == "true" then ["azure"] else [] end)
-              + (if $gcp == "true" then ["gcp"] else [] end)
-              + (if $oci == "true" then ["oci"] else [] end)
+              + (if $aws == "true" then ["aws/foundation","aws/data"] else [] end)
+              + (if $azure == "true" then ["azure/foundation","azure/data"] else [] end)
+              + (if $gcp == "true" then ["gcp/foundation","gcp/data"] else [] end)
+              + (if $oci == "true" then ["oci/foundation","oci/data"] else [] end)
               + (if $onprem == "true" then ["onprem"] else [] end)')"
 
             CONTRACTS="false"
@@ -329,7 +337,21 @@ jobs:
             -schema-location "${CRDS_CATALOG_URL}" \
             gitops/argocd/appproject-cell.yaml \
             gitops/argocd/application-cell.yaml \
-            gitops/argocd/applicationset-multi-env.yaml
+            gitops/argocd/applicationset-multi-env.yaml \
+            gitops/argocd/appproject-addons.yaml \
+            gitops/argocd/applicationset-addons.yaml
+
+      - name: Validate L3 Cluster Add-On manifests with kubeconform
+        run: |
+          kubeconform -strict -summary -ignore-missing-schemas \
+            -schema-location default \
+            -schema-location "${CRDS_CATALOG_URL}" \
+            addons/catalog.yaml \
+            addons/security/kyverno/verify-signed-images.yaml \
+            addons/security/kyverno/enforce-restricted-pss.yaml \
+            addons/security/cert-manager/cluster-issuers.yaml \
+            addons/backup/velero/schedule-cell-dr.yaml \
+            providers/aws/manifests/karpenter-nodepool.yaml
 
       - name: Validate On-Prem Operator CR manifests with kubeconform
         run: |

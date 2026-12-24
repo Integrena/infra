@@ -1,0 +1,9 @@
+# Exclude CI validation fixtures and helm-unittest suites from published OCI chart archives.
+# Keep profiles/t{1,2,3,4}-*.yaml packaged as canonical sizing presets.
+ci/
+tests/
+.DS_Store
+*.swp
+*.bak
+*.tmp
+*.orig

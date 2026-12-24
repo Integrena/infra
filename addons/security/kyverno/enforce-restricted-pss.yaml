@@ -1,0 +1,87 @@
+# NERC-CIP Restricted Pod Security Standards & Immutable Tag Enforcement (Kyverno ClusterPolicy)
+# Enforces non-root numeric UID >= 10000, read-only root filesystem, drop ALL capabilities,
+# no privilege escalation, RuntimeDefault seccomp, and zero ':latest' tags across containers,
+# initContainers, and ephemeralContainers in all integrena-* namespaces.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: integrena-enforce-restricted-pss
+  annotations:
+    policies.kyverno.io/title: Enforce NERC-CIP Restricted Pod Security & Immutable Tags
+    policies.kyverno.io/category: Pod Security Standards (Restricted)
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: >-
+      Enforces Integrena NERC-CIP container hardening and forbids mutable ':latest' tags across
+      containers, initContainers, and ephemeralContainers in all integrena-* namespaces.
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: disallow-mutable-latest-tag
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - "integrena-*"
+      validate:
+        message: "Mutable ':latest' image tags are forbidden in Integrena utility cells; pin immutable SemVer + SHA-256 digest."
+        pattern:
+          spec:
+            containers:
+              - image: "!*:latest"
+            =(initContainers):
+              - image: "!*:latest"
+            =(ephemeralContainers):
+              - image: "!*:latest"
+    - name: require-pod-nonroot-seccomp
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - "integrena-*"
+      validate:
+        message: "Pods in integrena-* namespaces must run as non-root with seccompProfile.type=RuntimeDefault."
+        pattern:
+          spec:
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: ">=10000"
+              seccompProfile:
+                type: RuntimeDefault
+    - name: require-container-hardening
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - "integrena-*"
+      validate:
+        message: "All containers (including init and ephemeral) in integrena-* namespaces must enforce readOnlyRootFilesystem, allowPrivilegeEscalation=false, and capabilities.drop=[ALL]."
+        pattern:
+          spec:
+            containers:
+              - securityContext:
+                  allowPrivilegeEscalation: false
+                  readOnlyRootFilesystem: true
+                  capabilities:
+                    drop:
+                      - ALL
+            =(initContainers):
+              - securityContext:
+                  allowPrivilegeEscalation: false
+                  readOnlyRootFilesystem: true
+                  capabilities:
+                    drop:
+                      - ALL
+            =(ephemeralContainers):
+              - securityContext:
+                  allowPrivilegeEscalation: false
+                  readOnlyRootFilesystem: true
+                  capabilities:
+                    drop:
+                      - ALL

@@ -17,6 +17,12 @@
       "streamType": "traces",
       "retentionDays": 30,
       "rationale": "Distributed OTLP traces across API and workers"
+    },
+    {
+      "streamName": "k8s_events",
+      "streamType": "logs",
+      "retentionDays": 30,
+      "rationale": "Persistent Kubernetes warning and lifecycle events beyond K8s 1-hour etcd event TTL"
     }
   ]
 }

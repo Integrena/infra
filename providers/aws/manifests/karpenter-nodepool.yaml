@@ -1,0 +1,74 @@
+# L1 AWS-Specific Node Elasticity Reference (Karpenter NodePool + EC2NodeClass)
+# Strictly scoped to providers/aws/ (AWS EKS substrate boundary) — NEVER bundled into charts/integrena-cell/.
+# Provisions burst high-RAM nodes during midnight AMI batch windows and consolidates idle nodes automatically.
+apiVersion: karpenter.sh/v1
+kind: NodePool
+metadata:
+  name: integrena-ami-burst
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+    integrena.io/lifecycle-layer: L1-substrate
+spec:
+  template:
+    metadata:
+      labels:
+        integrena.io/node-pool: ami-burst
+    spec:
+      requirements:
+        - key: kubernetes.io/arch
+          operator: In
+          values: ["amd64", "arm64"]
+        - key: kubernetes.io/os
+          operator: In
+          values: ["linux"]
+        - key: karpenter.sh/capacity-type
+          operator: In
+          values: ["on-demand"]
+        - key: karpenter.k8s.aws/instance-category
+          operator: In
+          values: ["m", "r"]
+        - key: karpenter.k8s.aws/instance-generation
+          operator: Gt
+          values: ["6"]
+      nodeClassRef:
+        group: karpenter.k8s.aws
+        kind: EC2NodeClass
+        name: integrena-private
+      expireAfter: 168h
+  limits:
+    cpu: "128"
+    memory: 512Gi
+  disruption:
+    consolidationPolicy: WhenEmptyOrUnderutilized
+    consolidateAfter: 5m
+---
+apiVersion: karpenter.k8s.aws/v1
+kind: EC2NodeClass
+metadata:
+  name: integrena-private
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+    integrena.io/lifecycle-layer: L1-substrate
+spec:
+  amiFamily: AL2023
+  amiSelectorTerms:
+    - alias: "al2023@v20250212"
+  role: "KarpenterNodeRole-integrena-cell"
+  metadataOptions:
+    httpEndpoint: enabled
+    httpProtocolIPv6: disabled
+    httpPutResponseHopLimit: 1
+    httpTokens: required
+  subnetSelectorTerms:
+    - tags:
+        karpenter.sh/discovery: "integrena-cell"
+  securityGroupSelectorTerms:
+    - tags:
+        karpenter.sh/discovery: "integrena-cell"
+  blockDeviceMappings:
+    - deviceName: /dev/xvda
+      ebs:
+        volumeSize: 100Gi
+        volumeType: gp3
+        encrypted: true
+        deleteOnTermination: true
