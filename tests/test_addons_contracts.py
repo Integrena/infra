@@ -1,4 +1,4 @@
-"""Contract tests for cluster-scoped L3 Add-Ons (addons/{security,autoscaling,backup}/)."""
+"""Contract tests for cluster-scoped L3 Add-Ons (addons/{security,autoscaling,backup,operations}/)."""
 
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ def test_addons_catalog_defines_all_tiers_without_external_saas() -> None:
         assert tiers[tier]["certManager"] is True
         assert tiers[tier]["kyverno"] is True
         assert tiers[tier]["observability"] is True
+        assert tiers[tier]["headlamp"] is True
     lowered = raw.lower()
     assert "robusta" not in lowered
     assert "holmesgpt" not in lowered
@@ -97,6 +98,7 @@ def test_cert_manager_issuers_use_internal_pki_without_public_acme() -> None:
         ("security/trivy-operator/values.yaml", ("podSecurityContext",), ("securityContext",)),
         ("backup/velero/values.yaml", ("podSecurityContext",), ("containerSecurityContext",)),
         ("autoscaling/keda/values.yaml", ("podSecurityContext", "operator"), ("securityContext", "operator")),
+        ("operations/headlamp/values.yaml", ("podSecurityContext",), ("securityContext",)),
     ],
 )
 def test_l3_addon_helm_values_enforce_restricted_pss(
@@ -140,3 +142,18 @@ def test_velero_schedule_excludes_pitr_stateful_engines() -> None:
         and "kafka-replicated" in e["values"]
         for e in exprs
     )
+
+
+def test_headlamp_addon_enforces_oidc_rbac_passthrough_without_cluster_admin() -> None:
+    doc: object = yaml.safe_load((ADDONS_DIR / "operations" / "headlamp" / "values.yaml").read_text(encoding="utf-8"))
+    assert isinstance(doc, dict)
+    assert doc["replicaCount"] >= 2
+    assert doc["clusterRoleBinding"]["create"] is False
+    assert doc["serviceAccount"]["automountServiceAccountToken"] is False
+    assert doc["ingress"]["enabled"] is False
+    assert doc["podSecurityContext"]["runAsUser"] >= 10000
+    oidc = doc["config"]["oidc"]
+    assert oidc["secret"]["create"] is False
+    assert oidc["externalSecret"]["enabled"] is True
+    assert oidc["externalSecret"]["name"] == "headlamp-oidc-credentials"
+    assert "ephemeral-storage" in doc["resources"]["limits"]

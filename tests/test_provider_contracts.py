@@ -257,6 +257,15 @@ def test_dependabot_terraform_directories_match_all_provider_modules() -> None:
     configured = set(tf_updates[0]["directories"])
     discovered = {f"/{p.parent.relative_to(REPO_ROOT).as_posix()}" for p in PROVIDERS_DIR.rglob("versions.tf")}
     assert configured == discovered
+    for entry in dependabot_doc["updates"]:
+        assert entry["cooldown"]["default-days"] == 7
+        assert entry["open-pull-requests-limit"] <= 2
+        assert any("version-update:semver-major" in rule.get("update-types", []) for rule in entry.get("ignore", []))
+    auto_merge_doc: object = yaml.safe_load(
+        (REPO_ROOT / ".github" / "workflows" / "dependabot-auto-merge.yml").read_text(encoding="utf-8")
+    )
+    assert isinstance(auto_merge_doc, dict)
+    assert "Infra CI" in auto_merge_doc[True]["workflow_run"]["workflows"]
 
 
 def test_helm_charts_define_helmignore_excluding_ci_tests() -> None:

@@ -17,6 +17,7 @@ data:
         certManager: true
         kyverno: true
         observability: true
+        headlamp: true
         gatewayApi: true
         keda: false
         trivyOperator: false
@@ -27,6 +28,7 @@ data:
         certManager: true
         kyverno: true
         observability: true
+        headlamp: true
         gatewayApi: true
         keda: true
         trivyOperator: true
@@ -37,6 +39,7 @@ data:
         certManager: true
         kyverno: true
         observability: true
+        headlamp: true
         gatewayApi: true
         keda: true
         trivyOperator: true
@@ -47,6 +50,7 @@ data:
         certManager: true
         kyverno: true
         observability: true
+        headlamp: true
         gatewayApi: true
         keda: true
         trivyOperator: true

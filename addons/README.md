@@ -2,7 +2,7 @@
 
 All cluster-scoped controllers, admission policies, and DR schedules live strictly in this directory — **never inside `charts/integrena-cell/`**. This preserves the RBAC boundary between:
 
-- **L3 Cluster Add-Ons (Cluster-Admin / Utility IT Approved):** `addons/{security,autoscaling,backup}/`
+- **L3 Cluster Add-Ons (Cluster-Admin / Utility IT Approved):** `addons/{security,autoscaling,backup,operations}/`
 - **L5 Cell Workloads (`charts/integrena-cell/`):** Strictly namespace-scoped, standard Kubernetes APIs only.
 
 ## Functional Directory Layout
@@ -16,3 +16,4 @@ All cluster-scoped controllers, admission policies, and DR schedules live strict
 | `security/trivy-operator/values.yaml` | Continuous in-cluster CVE & CIS scanner configured for Restricted PSS and offline CVE DB mirrors |
 | `autoscaling/keda/values.yaml` | Hardened Restricted-PSS Helm values for Kafka lag & queue autoscaling |
 | `backup/velero/values.yaml` & `schedule-cell-dr.yaml` | Scheduled Kubernetes object & non-DB PVC DR backup to local S3-compatible storage (excludes live Postgres/Kafka volumes backed by PITR/replication) |
+| `operations/headlamp/values.yaml` | CNCF Headlamp Day-2 Kubernetes & Trivy cluster explorer with Restricted PSS, ESO-managed OIDC RBAC pass-through, and zero shared cluster-admin ServiceAccount |
