@@ -51,6 +51,8 @@ metadata:
     integrena.io/lifecycle-layer: L1-substrate
 spec:
   amiFamily: AL2023
+  amiSelectorTerms:
+    - alias: "al2023@v20250212"
   role: "KarpenterNodeRole-integrena-cell"
   metadataOptions:
     httpEndpoint: enabled
