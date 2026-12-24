@@ -5,54 +5,60 @@ projects:
   - name: aws-foundation-reference
     path: providers/aws/foundation
     terraform_vars:
-      utility_id: "reference-utility"
+      cell_id: "reference-cell"
+      tenancy_mode: "dedicated"
       env: "prod"
       aws_region: "us-east-1"
       availability_zones: '["us-east-1a","us-east-1b"]'
   - name: aws-data-reference
     path: providers/aws/data
     terraform_vars:
-      utility_id: "reference-utility"
+      cell_id: "reference-cell"
+      tenancy_mode: "dedicated"
       env: "prod"
       aws_region: "us-east-1"
       vpc_id: "vpc-00000000"
       private_data_subnet_ids: '["subnet-00000001","subnet-00000002"]'
       kms_key_arn: "arn:aws:kms:us-east-1:000000000000:key/mock"
-      cluster_name: "integrena-reference-utility-prod-eks"
+      cluster_name: "integrena-reference-cell-prod-eks"
       eks_cluster_security_group_ids: '["sg-00000001"]'
       oidc_provider_arn: "arn:aws:iam::000000000000:oidc-provider/oidc.eks.us-east-1.amazonaws.com/id/MOCK"
       oidc_provider_host: "oidc.eks.us-east-1.amazonaws.com/id/MOCK"
   - name: azure-foundation-reference
     path: providers/azure/foundation
     terraform_vars:
-      utility_id: "reference-utility"
+      cell_id: "reference-cell"
+      tenancy_mode: "dedicated"
       env: "prod"
       location: "eastus"
   - name: azure-data-reference
     path: providers/azure/data
     terraform_vars:
-      utility_id: "reference-utility"
+      cell_id: "reference-cell"
+      tenancy_mode: "dedicated"
       env: "prod"
-      resource_group_name: "rg-integrena-reference-utility-prod"
+      resource_group_name: "rg-integrena-reference-cell-prod"
       location: "eastus"
       virtual_network_id: "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-mock/providers/Microsoft.Network/virtualNetworks/vnet-mock"
       private_endpoints_subnet_id: "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-mock/providers/Microsoft.Network/virtualNetworks/vnet-mock/subnets/snet-pe"
       postgres_subnet_id: "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-mock/providers/Microsoft.Network/virtualNetworks/vnet-mock/subnets/snet-pg"
-      cluster_name: "aks-integrena-reference-utility-prod"
+      cluster_name: "aks-integrena-reference-cell-prod"
   - name: gcp-foundation-reference
     path: providers/gcp/foundation
     terraform_vars:
-      utility_id: "reference-utility"
+      cell_id: "reference-cell"
+      tenancy_mode: "dedicated"
       env: "prod"
-      project_id: "reference-utility-cell"
+      project_id: "reference-cell-project"
       region: "us-central1"
   - name: gcp-data-reference
     path: providers/gcp/data
     terraform_vars:
-      utility_id: "reference-utility"
+      cell_id: "reference-cell"
+      tenancy_mode: "dedicated"
       env: "prod"
-      project_id: "reference-utility-cell"
+      project_id: "reference-cell-project"
       region: "us-central1"
-      vpc_network_id: "projects/reference-utility-cell/global/networks/integrena-vpc"
-      kms_crypto_key_id: "projects/reference-utility-cell/locations/us-central1/keyRings/mock/cryptoKeys/cmek"
-      cluster_name: "integrena-reference-utility-prod-gke"
+      vpc_network_id: "projects/reference-cell-project/global/networks/integrena-vpc"
+      kms_crypto_key_id: "projects/reference-cell-project/locations/us-central1/keyRings/mock/cryptoKeys/cmek"
+      cluster_name: "integrena-reference-cell-prod-gke"

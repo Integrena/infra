@@ -5,6 +5,6 @@ Terragrunt orchestrates `providers/{aws,azure,gcp,oci,onprem}` using **OpenTofu 
 ## Key Guarantees
 
 - **Zero Blueprint Duplication:** One OpenTofu provider module parameterized by `profiles/t{1,2,3,4}-*.hcl`.
-- **Isolated State Per Utility & Environment:** Remote state paths are automatically keyed by `<utility_id>/<env>/<stack>/terraform.tfstate` inside the utility's own account/bucket (zero cross-utility state sharing).
+- **Isolated State Per Cell & Environment:** Remote state paths are automatically keyed by `<cell_id>/<env>/<stack>/terraform.tfstate` inside the cell's own account/bucket (zero cross-cell state sharing).
 - **Air-Gap Compatible:** Supports OpenTofu filesystem provider mirrors via `TF_CLI_CONFIG_FILE` with zero internet downloads during apply.
-- **FinOps Tag Enforcement:** Injects mandatory `integrena:utility-id`, `integrena:env`, `integrena:tier`, and `integrena:managed-by` tags on all cloud resources.
+- **FinOps Tag Enforcement:** Injects harmonized cloud-native tags (`integrena.io/{cell-id,tenancy-mode,env,tier,layer,managed-by}` on AWS; `integrena_{cell_id,tenancy_mode,env,tier,layer,managed_by}` on Azure, GCP, and OCI) with zero duplicate tag keys.

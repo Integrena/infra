@@ -82,7 +82,7 @@ resource "oci_streaming_stream_pool" "storm_bus" {
 }
 
 resource "oci_streaming_stream" "cell_topics" {
-  for_each           = local.streaming_topics
+  for_each           = var.kafka_topics
   name               = each.key
   stream_pool_id     = oci_streaming_stream_pool.storm_bus.id
   partitions         = each.value.partitions

@@ -1,6 +1,6 @@
 # OpenTofu Provider Modules (`providers/`)
 
-Every cloud provider (`aws`, `azure`, `gcp`, `oci`) is split into **two isolated OpenTofu layers** orchestrated via `terragrunt/` so networking/cluster substrate (`L1`) and stateful data engines (`L2`) maintain separate state files, blast radii, and approval gates:
+Every cloud provider (`aws`, `azure`, `gcp`, `oci`) is split into **two isolated OpenTofu layers** orchestrated via `terragrunt/` so networking/cluster substrate (`L1`) and stateful data engines (`L2`) maintain separate state files, blast radii, and approval gates. All 9 provider modules accept industry- and tenancy-neutral `cell_id` and `tenancy_mode` (`"dedicated"` | `"multi_tenant"`) inputs and export `secret_store_ref = "cell-secret-store"`:
 
 - **`providers/<cloud>/foundation/` (L1 — Infra Foundation & Cluster Substrate):**
   - Provisions private VPC/VNet, subnets, flow logs, KMS/HSM/Vault, Private K8s cluster + worker node pools, OIDC/Workload Identity ESO role, and optional in-cluster Argo CD.
@@ -15,9 +15,9 @@ Every cloud provider (`aws`, `azure`, `gcp`, `oci`) is split into **two isolated
 
 In the Managed BYOC operating model, **Integrena operates deployments** while **the customer retains full ownership of their cloud account and data**:
 
-1. **AWS (`providers/aws/{foundation,data,manifests}/`):** IAM OIDC Identity Provider for `https://token.actions.githubusercontent.com` scoped to `repo:Integrena/utility-<customer>:*`.
-2. **Azure (`providers/azure/{foundation,data}/`):** User-Assigned Managed Identity with Federated Identity Credential scoped to `repo:Integrena/utility-<customer>:environment:prod`.
-3. **GCP (`providers/gcp/{foundation,data}/`):** Workload Identity Federation scoped to `Integrena/utility-<customer>` bound to a dedicated Terraform Service Account.
+1. **AWS (`providers/aws/{foundation,data,manifests}/`):** IAM OIDC Identity Provider for `https://token.actions.githubusercontent.com` scoped to `repo:Integrena/cell-<cell-id>:*`.
+2. **Azure (`providers/azure/{foundation,data}/`):** User-Assigned Managed Identity with Federated Identity Credential scoped to `repo:Integrena/cell-<cell-id>:environment:prod`.
+3. **GCP (`providers/gcp/{foundation,data}/`):** Workload Identity Federation scoped to `Integrena/cell-<cell-id>` bound to a dedicated Terraform Service Account.
 4. **OCI (`providers/oci/{foundation,data}/`):** Compartment-scoped OCI IAM Dynamic Group / Policy with PostgreSQL credentials in OCI Vault (`psql_admin_password_secret_id`, zero plaintext secrets). *Note: OCI Streaming caps retention at 7 days (`168h`); utilities requiring 30-day DLQ retention on OCI may deploy Strimzi via `providers/onprem/manifests/kafka-cluster.yaml`.*
 5. **On-Premises / Air-Gapped (`providers/onprem/` + `providers/onprem/manifests/`):** Customer applies `providers/onprem/` for operator bootstrap and `providers/onprem/manifests/` (`postgres-cluster.yaml`, `kafka-cluster.yaml`, `minio-tenant.yaml`, `cluster-secret-store.yaml`) for L2 stateful CRs.
 

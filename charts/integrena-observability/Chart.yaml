@@ -1,6 +1,6 @@
 apiVersion: v2
 name: integrena-observability
-description: Enterprise Cloud-Agnostic OpenObserve HA, OTel Collector, OAuth2 Proxy, and Observability-as-Code stack for Integrena Utility Cells
+description: Enterprise Cloud-Agnostic OpenObserve HA, OTel Collector, OAuth2 Proxy, and Observability-as-Code stack for Integrena Cells
 type: application
 version: 0.1.0
 appVersion: "1.2.0"

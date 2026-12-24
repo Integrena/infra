@@ -51,3 +51,13 @@ def test_argocd_rbac_forbids_wildcard_application_delete() -> None:
     assert configs["cm"]["admin.enabled"] == "false"
     assert configs["cm"]["exec.enabled"] == "false"
     assert "applications, *," not in configs["rbac"]["policy.csv"]
+    assert "role:cell-readonly" in configs["rbac"]["policy.csv"]
+    assert "utility-readonly" not in configs["rbac"]["policy.csv"]
+
+
+def test_argocd_appproject_allows_neutral_cell_repos() -> None:
+    project_raw = (ARGOCD_DIR / "appproject-cell.yaml").read_text(encoding="utf-8")
+    assert "https://github.com/Integrena/cell-*.git" in project_raw
+    assert "utility-*.git" not in project_raw
+    assert "cell-readonly" in project_raw
+    assert "utility-readonly" not in project_raw

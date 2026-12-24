@@ -48,6 +48,9 @@ def test_observability_chart_profiles_conform_to_strict_schema(profile_name: str
 @pytest.mark.parametrize(
     "override",
     [
+        {"global": {"utilityId": "legacy-utility"}},
+        {"global": {"tenancyMode": "hybrid"}},
+        {"global": {"tenancyMode": "single_tenant"}},
         {"security": {"runAsNonRoot": False}},
         {"security": {"runAsUser": 500}},
         {"openobserve": {"image": {"tag": "latest"}}},
@@ -64,6 +67,9 @@ def test_observability_chart_profiles_conform_to_strict_schema(profile_name: str
         {"provisioner": {"image": {"tag": "latest"}}},
     ],
     ids=[
+        "legacy-global-utilityId",
+        "invalid-tenancy-mode",
+        "deprecated-single-tenant-alias",
         "root-user",
         "low-uid",
         "openobserve-latest-tag",
@@ -140,9 +146,19 @@ def test_otel_collector_gateway_enforces_restricted_pss_without_hostpath() -> No
         "k8sattributes:",
         "transform/k8s_events:",
         "key: k8s.cluster.name",
+        "key: integrena.cell_id",
+        "key: integrena.tenancy_mode",
         'stream-name: "k8s_events"',
     ):
         assert required_cfg_token in otel_cfg, f"Missing required OTel config helper token: {required_cfg_token}"
+    assert "utility_id" not in otel_cfg
+    assert "utilityId" not in otel_cfg
+    helpers_tpl = _read_obs_template("_helpers.tpl")
+    assert "integrena.io/cell-id:" in helpers_tpl
+    assert "integrena.io/tenancy-mode:" in helpers_tpl
+    assert "utilityId" not in helpers_tpl
+    base = _load_obs_base_values()
+    assert base["externalSecrets"]["secretStoreRef"]["name"] == "cell-secret-store"
 
 
 def test_kube_state_metrics_enforces_restricted_pss_zero_secrets_rbac() -> None:

@@ -1,5 +1,5 @@
 # Template Per-Customer Pull-Only Argo CD Application (Multi-Source: OCI Helm Chart + Customer Values Repo)
-# Copy into utility-<customer>/deploy/gitops/application-prod.yaml and replace placeholders.
+# Copy into cell-<cell-id>/deploy/gitops/application-prod.yaml and replace placeholders.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -21,7 +21,7 @@ spec:
         valueFiles:
           - $values/deploy/helm/values-base.yaml
           - $values/deploy/helm/values-prod.yaml
-    - repoURL: https://github.com/Integrena/utility-reference-sandbox.git
+    - repoURL: https://github.com/Integrena/cell-reference-sandbox.git
       targetRevision: main
       ref: values
   destination:

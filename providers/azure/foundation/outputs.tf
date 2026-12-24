@@ -1,6 +1,8 @@
 output "foundation_context" {
   description = "L1 Foundation outputs consumed declaratively by L2 providers/azure/data via Terragrunt dependency."
   value = {
+    cell_id                     = var.cell_id
+    tenancy_mode                = var.tenancy_mode
     resource_group_name         = azurerm_resource_group.cell.name
     location                    = azurerm_resource_group.cell.location
     virtual_network_id          = azurerm_virtual_network.cell.id
@@ -16,7 +18,7 @@ output "secret_store_config" {
     provider         = "azure"
     vault_uri        = azurerm_key_vault.cell.vault_uri
     tenant_id        = data.azurerm_client_config.current.tenant_id
-    secret_store_ref = "utility-secret-store"
+    secret_store_ref = "cell-secret-store"
   }
 }
 

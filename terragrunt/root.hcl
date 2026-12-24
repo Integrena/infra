@@ -1,12 +1,13 @@
-# Root Terragrunt configuration for Integrena Single-Tenant Utility Cells
+# Root Terragrunt configuration for Integrena Cells (dedicated single-tenant or multi-tenant shared pools)
 # Always executes OpenTofu ('tofu') with strictly isolated per-layer remote state
-# (L1 'foundation' vs L2 'data') and cloud-accurate tag/label injection.
+# (L1 'foundation' vs L2 'data') and cloud-accurate single-taxonomy tag/label injection.
 
 terraform_binary = "tofu"
 
 locals {
   env_vars       = read_terragrunt_config(find_in_parent_folders("env.hcl"))
-  utility_id     = local.env_vars.locals.utility_id
+  cell_id        = local.env_vars.locals.cell_id
+  tenancy_mode   = lookup(local.env_vars.locals, "tenancy_mode", "dedicated")
   env            = local.env_vars.locals.env
   tier           = local.env_vars.locals.tier
   cloud          = local.env_vars.locals.cloud
@@ -15,28 +16,32 @@ locals {
   state_endpoint = lookup(local.env_vars.locals, "state_endpoint", null)
   tier_config    = read_terragrunt_config("${get_repo_root()}/terragrunt/profiles/${local.tier}.hcl")
 
-  common_tags = {
-    "integrena:utility-id" = local.utility_id
-    "integrena:env"        = local.env
-    "integrena:tier"       = local.tier
-    "integrena:layer"      = local.layer
-    "integrena:managed-by" = "opentofu-terragrunt"
+  # Matches providers/aws/{foundation,data}/locals.tf 1:1 (zero duplicate FinOps tag taxonomy).
+  aws_tags = {
+    "integrena.io/cell-id"      = local.cell_id
+    "integrena.io/tenancy-mode" = local.tenancy_mode
+    "integrena.io/env"          = local.env
+    "integrena.io/tier"         = local.tier
+    "integrena.io/layer"        = local.layer
+    "integrena.io/managed-by"   = "opentofu-terragrunt"
   }
 
-  # GCP labels forbid ':' characters; use lowercase underscore keys.
-  gcp_labels = {
-    integrena_utility_id = local.utility_id
-    integrena_env        = local.env
-    integrena_tier       = local.tier
-    integrena_layer      = local.layer
-    integrena_managed_by = "opentofu-terragrunt"
+  # Matches providers/{azure,gcp,oci}/{foundation,data} 1:1 (GCP labels forbid ':' and '.').
+  underscore_tags = {
+    integrena_cell_id      = local.cell_id
+    integrena_tenancy_mode = local.tenancy_mode
+    integrena_env          = local.env
+    integrena_tier         = local.tier
+    integrena_layer        = local.layer
+    integrena_managed_by   = "opentofu-terragrunt"
   }
 
   cloud_tag_inputs = (
-    local.cloud == "oci" ? { freeform_tags = local.common_tags } :
-    local.cloud == "gcp" ? { labels = local.gcp_labels } :
-    local.cloud == "onprem" ? {} :
-    { tags = local.common_tags }
+    local.cloud == "aws" ? { tags = local.aws_tags } :
+    local.cloud == "azure" ? { tags = local.underscore_tags } :
+    local.cloud == "oci" ? { freeform_tags = local.underscore_tags } :
+    local.cloud == "gcp" ? { labels = local.underscore_tags } :
+    {}
   )
 
   tier_layer_inputs = lookup(lookup(local.tier_config.locals, local.cloud, {}), local.layer, {})
@@ -50,8 +55,8 @@ remote_state {
   }
   config = merge(
     {
-      bucket       = "${local.utility_id}-integrena-tfstate-${local.env}"
-      key          = "${local.utility_id}/${local.env}/${path_relative_to_include()}/terraform.tfstate"
+      bucket       = "${local.cell_id}-integrena-tfstate-${local.env}"
+      key          = "${local.cell_id}/${local.env}/${path_relative_to_include()}/terraform.tfstate"
       region       = local.region
       encrypt      = true
       use_lockfile = true
@@ -68,8 +73,9 @@ remote_state {
 
 inputs = merge(
   {
-    utility_id = local.utility_id
-    env        = local.env
+    cell_id      = local.cell_id
+    tenancy_mode = local.tenancy_mode
+    env          = local.env
   },
   local.cloud_tag_inputs,
   local.tier_layer_inputs

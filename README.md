@@ -1,8 +1,8 @@
 # Integrena Infrastructure (`infra`)
 
-**Cloud-Agnostic & Air-Gapped On-Premises Kubernetes Utility Cell Infrastructure (Managed BYOC GOLD Standard)**
+**Cloud-Agnostic & Air-Gapped On-Premises Kubernetes Cell Infrastructure (Single-Tenant & Multi-Tenant)**
 
-Owned and operated by Integrena Cloud & Platform Security Engineering. Strictly separated from `integrena` so utility InfoSec teams can audit infrastructure modules independently without exposing application IP.
+Owned and operated by Integrena Cloud & Platform Security Engineering. Strictly separated from `integrena` so customer InfoSec teams can audit infrastructure modules independently without exposing application IP. Every cell is identified by a neutral `cell_id` and `tenancy_mode` (`dedicated` single-tenant customer cell or `multi_tenant` shared tenant pool, matching `RuntimeSettings.tenancy_mode`), and supports sibling multi-app charts (`charts/<app>/`) on the same L1–L3 foundation.
 
 ## Managed BYOC Operating Model & 2-Layer Topology
 
@@ -11,7 +11,7 @@ flowchart LR
   subgraph IntegrenaOps["Integrena Engineering (GitHub Org)"]
     CoreRepo["integrena<br/>Signed OCI Images"]
     InfraRepo["infra<br/>OpenTofu + integrena-cell OCI Chart"]
-    CustRepo["utility-&lt;customer&gt;<br/>Config-Only Values &amp; Pins"]
+    CustRepo["cell-&lt;cell-id&gt;<br/>Config-Only Values &amp; Pins"]
     GHA["GitHub Actions (OIDC)<br/>Layer 1 OpenTofu Runner"]
   end
 
@@ -68,7 +68,7 @@ flowchart LR
 * `addons/` — Cluster-scoped L3 add-on configs grouped by function (`catalog.yaml`, `security/{kyverno,cert-manager,trivy-operator}`, `autoscaling/keda`, `backup/velero`).
 * `gitops/argocd/` — Hardened Per-Customer In-Cluster Argo CD values, L5 cell & L3 platform `AppProject`, `Application`, and multi-env `ApplicationSet` templates.
 * `providers/{aws,azure,gcp,oci,onprem}/` — Standardized OpenTofu (`>= 1.8.0`) provider modules, AWS L1 Karpenter reference, and On-Prem CR reference manifests (`providers/onprem/manifests/`).
-* `terragrunt/` — DRY OpenTofu orchestration (`root.hcl`), isolated per-utility remote state, and T1–T4 multi-cloud sizing profiles.
+* `terragrunt/` — DRY OpenTofu orchestration (`root.hcl`), isolated per-cell remote state (`<cell_id>/<env>`), and T1–T4 multi-cloud sizing profiles.
 * `observability/` — OpenObserve dashboards-as-code (8 tabs incl. K8s & Crash Forensics), 12 proactive alerts-as-code, and stream retention policies.
 * `scripts/ops/diag_bundle.py` — Air-gap-native, secret-scrubbed forensic diagnostic snapshot CLI.
 * `airgap-bundle/` — Offline Cosign-signed OCI image + Helm chart + CycloneDX SBOM + `images.manifest` packager, verifier, and private-registry importer.

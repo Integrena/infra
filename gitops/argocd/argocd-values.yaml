@@ -14,18 +14,18 @@ configs:
     controller.status.processors: 20
     controller.operation.processors: 10
   cm:
-    # Override per utility cell in utility-<customer>/argocd/values-override.yaml
-    url: "https://argocd.utility.internal"
+    # Override per cell in cell-<id>/argocd/values-override.yaml
+    url: "https://argocd.cell.internal"
     admin.enabled: "false"
     statusbadge.enabled: "false"
     exec.enabled: "false"
     timeout.reconciliation: "180s"
     # Native OIDC SSO (replaces Dex; clientSecret injected via ExternalSecret 'argocd-secret')
     oidc.config: |
-      name: Utility-OIDC
-      issuer: https://idp.utility.internal/realms/integrena
+      name: Cell-OIDC
+      issuer: https://idp.cell.internal/realms/integrena
       clientID: integrena-argocd
-      clientSecret: $oidc.utility.clientSecret
+      clientSecret: $oidc.cell.clientSecret
       requestedScopes: ["openid", "profile", "email", "groups"]
     resource.exclusions: |
       - apiGroups:
@@ -45,10 +45,10 @@ configs:
       p, role:integrena-ops, applications, action/*, integrena-cell/*, allow
       p, role:integrena-ops, logs, get, integrena-cell/*, allow
       p, role:integrena-ops, projects, get, integrena-cell, allow
-      # Optional Utility Security Auditors: strictly read-only visibility
-      g, utility-auditors, role:utility-readonly
-      p, role:utility-readonly, applications, get, integrena-cell/*, allow
-      p, role:utility-readonly, projects, get, integrena-cell, allow
+      # Optional Customer Security Auditors: strictly read-only visibility
+      g, cell-auditors, role:cell-readonly
+      p, role:cell-readonly, applications, get, integrena-cell/*, allow
+      p, role:cell-readonly, projects, get, integrena-cell, allow
 
 server:
   replicas: 2

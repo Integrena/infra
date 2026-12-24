@@ -1,6 +1,7 @@
 # CI Profile: Agent Mode (Option A — runs in Utility Cell cluster, ships telemetry out to external OpenObserve)
 global:
-  utilityId: "acme-power"
+  cellId: "acme-power"
+  tenancyMode: "dedicated"
   env: "prod"
   clusterName: "acme-prod-oke"
   imageRegistry: "ghcr.io/integrena"

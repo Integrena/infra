@@ -2,7 +2,7 @@
 # L1 Foundation — Customer-Managed KMS Key (CMK), OIDC Federation & ESO IRSA
 # -----------------------------------------------------------------------------
 resource "aws_kms_key" "cell" {
-  description             = "Customer-managed KMS key for Integrena utility cell ${local.name_prefix}"
+  description             = "Customer-managed KMS key for Integrena cell ${local.name_prefix}"
   deletion_window_in_days = 30
   enable_key_rotation     = true
   policy = jsonencode({
@@ -97,7 +97,7 @@ resource "aws_iam_role_policy" "eso" {
       {
         Effect   = "Allow"
         Action   = ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret"]
-        Resource = "arn:aws:secretsmanager:${var.aws_region}:${data.aws_caller_identity.current.account_id}:secret:integrena/${var.utility_id}/*"
+        Resource = "arn:aws:secretsmanager:${var.aws_region}:${data.aws_caller_identity.current.account_id}:secret:integrena/${var.cell_id}/*"
       },
       {
         Effect   = "Allow"

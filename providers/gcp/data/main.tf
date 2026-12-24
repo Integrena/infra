@@ -1,11 +1,12 @@
 locals {
-  name_prefix = "integrena-${var.utility_id}-${var.env}"
+  name_prefix = "integrena-${var.cell_id}-${var.env}"
   common_labels = merge(
     {
-      integrena_utility_id = var.utility_id
-      integrena_env        = var.env
-      managed_by           = "opentofu"
-      integrena_layer      = "l2_stateful_data"
+      integrena_cell_id      = var.cell_id
+      integrena_tenancy_mode = var.tenancy_mode
+      integrena_env          = var.env
+      managed_by             = "opentofu"
+      integrena_layer        = "l2_stateful_data"
     },
     var.labels
   )
@@ -42,7 +43,7 @@ resource "google_storage_bucket" "data" {
 # 2. Data-Scoped Workload Identity Service Accounts (Batch Writer & API Reader)
 # -----------------------------------------------------------------------------
 resource "google_service_account" "batch_worker" {
-  account_id   = trim(substr(replace("ig-${var.utility_id}-${var.env}-bat", "_", "-"), 0, 28), "-")
+  account_id   = trim(substr(replace("ig-${var.cell_id}-${var.env}-bat", "_", "-"), 0, 28), "-")
   display_name = "Batch worker GCS writer for ${local.name_prefix}"
   project      = var.project_id
 }
@@ -66,7 +67,7 @@ resource "google_kms_crypto_key_iam_member" "batch_worker_kms" {
 }
 
 resource "google_service_account" "api_readonly" {
-  account_id   = trim(substr(replace("ig-${var.utility_id}-${var.env}-api", "_", "-"), 0, 28), "-")
+  account_id   = trim(substr(replace("ig-${var.cell_id}-${var.env}-api", "_", "-"), 0, 28), "-")
   display_name = "Ops API GCS quarantine reader for ${local.name_prefix}"
   project      = var.project_id
 }

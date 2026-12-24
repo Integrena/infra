@@ -65,7 +65,7 @@ spec:
             - name: INTEGRENA_MTLS_DIR
               value: "/var/run/integrena/mtls"
             - name: OTEL_SERVICE_NAME
-              value: "{{ $.Values.global.utilityId }}-egress-{{ .slug }}-worker"
+              value: "{{ $.Values.global.cellId }}-egress-{{ .slug }}-worker"
             {{- with .extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}

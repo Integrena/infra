@@ -1,7 +1,8 @@
 # T4 — Mega / Sovereign Utility Sizing Profile (15M+ meters · National / Multi-OpCo)
 # Full HA bulkheads, multi-vendor rate-limited egress pools, high-throughput AMI & storm workers.
 global:
-  utilityId: "t4-mega-sovereign"
+  cellId: "t4-mega-cell"
+  tenancyMode: "dedicated"
   env: "prod"
 
 api:

@@ -38,6 +38,16 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content:
+            name: INTEGRENA_TENANCY_MODE
+            value: "dedicated"
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTEGRENA_CONTROL_PLANE_DATABASE_URL
+          any: true
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
             name: INTEGRENA_OIDC_AUDIENCE
             value: "integrena-api"
 
@@ -127,6 +137,16 @@ tests:
           content:
             name: INTEGRENA_INSTANCE_ID
             value: "reference-sandbox"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTEGRENA_TENANCY_MODE
+            value: "dedicated"
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTEGRENA_CONTROL_PLANE_DATABASE_URL
+          any: true
 
   - it: omits PodDisruptionBudget when minAvailable is 0
     template: api-deployment.yaml
@@ -164,3 +184,32 @@ tests:
           path: spec.maxReplicas
           value: 10
         documentIndex: 2
+
+  - it: injects multi-tenant runtime env vars and control-plane database secret ref on API and migrator
+    templates:
+      - api-deployment.yaml
+      - db-migrator-job.yaml
+    documentIndex: 0
+    set:
+      global.cellId: "shared-na-pool-01"
+      global.tenancyMode: "multi_tenant"
+      global.mtAppSlug: "nova"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTEGRENA_TENANCY_MODE
+            value: "multi_tenant"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTEGRENA_MT_APP_SLUG
+            value: "nova"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTEGRENA_CONTROL_PLANE_DATABASE_URL
+            valueFrom:
+              secretKeyRef:
+                name: "integrena-cp-db-credentials"
+                key: control_plane_database_url

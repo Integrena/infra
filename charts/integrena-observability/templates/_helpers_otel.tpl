@@ -4,7 +4,7 @@ Single-source-of-truth OpenTelemetry Collector Gateway config (consumed by both 
 {{- define "integrena-observability.otelCollectorConfig" -}}
 {{- $otel := .Values.otelCollector -}}
 {{- $ksm := .Values.kubeStateMetrics -}}
-{{- $clusterName := .Values.global.clusterName | default (printf "%s-%s" .Values.global.utilityId .Values.global.env) -}}
+{{- $clusterName := .Values.global.clusterName | default (printf "%s-%s" .Values.global.cellId .Values.global.env) -}}
 {{- $o2Endpoint := $otel.openobserveEndpoint | default (printf "http://%s-openobserve:%d/api/default" .Release.Name (int .Values.openobserve.servicePort)) -}}
 {{- $ksmTarget := "" -}}
 {{- if $ksm.enabled -}}
@@ -107,8 +107,11 @@ processors:
       - key: k8s.cluster.name
         value: {{ $clusterName | quote }}
         action: upsert
-      - key: integrena.utility_id
-        value: {{ .Values.global.utilityId | quote }}
+      - key: integrena.cell_id
+        value: {{ .Values.global.cellId | quote }}
+        action: upsert
+      - key: integrena.tenancy_mode
+        value: {{ .Values.global.tenancyMode | quote }}
         action: upsert
       - key: deployment.environment
         value: {{ .Values.global.env | quote }}
@@ -173,7 +176,7 @@ Single-source-of-truth OpenTelemetry Node Agent DaemonSet config (consumed by bo
 {{- define "integrena-observability.otelNodeAgentConfig" -}}
 {{- $otel := .Values.otelCollector -}}
 {{- $agent := $otel.nodeAgent -}}
-{{- $clusterName := .Values.global.clusterName | default (printf "%s-%s" .Values.global.utilityId .Values.global.env) -}}
+{{- $clusterName := .Values.global.clusterName | default (printf "%s-%s" .Values.global.cellId .Values.global.env) -}}
 {{- $o2Endpoint := $otel.openobserveEndpoint | default (printf "http://%s-openobserve:%d/api/default" .Release.Name (int .Values.openobserve.servicePort)) -}}
 extensions:
   health_check:
@@ -225,8 +228,11 @@ processors:
       - key: k8s.cluster.name
         value: {{ $clusterName | quote }}
         action: upsert
-      - key: integrena.utility_id
-        value: {{ .Values.global.utilityId | quote }}
+      - key: integrena.cell_id
+        value: {{ .Values.global.cellId | quote }}
+        action: upsert
+      - key: integrena.tenancy_mode
+        value: {{ .Values.global.tenancyMode | quote }}
         action: upsert
       - key: deployment.environment
         value: {{ .Values.global.env | quote }}

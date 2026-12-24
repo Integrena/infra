@@ -43,7 +43,7 @@ spec:
             - name: INTEGRENA_MTLS_DIR
               value: "/var/run/integrena/mtls"
             - name: OTEL_SERVICE_NAME
-              value: "{{ .Values.global.utilityId }}-default-worker"
+              value: "{{ .Values.global.cellId }}-default-worker"
             {{- with .Values.workers.default.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}

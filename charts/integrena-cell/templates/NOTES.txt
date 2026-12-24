@@ -1,9 +1,10 @@
-Integrena Single-Tenant Utility Cell deployed!
+Integrena Cell deployed!
 
-  Release:     {{ .Release.Name }}
-  Namespace:   {{ .Release.Namespace }}
-  Utility ID:  {{ .Values.global.utilityId }}
-  Environment: {{ .Values.global.env }}
+  Release:      {{ .Release.Name }}
+  Namespace:    {{ .Release.Namespace }}
+  Cell ID:      {{ .Values.global.cellId }}
+  Tenancy Mode: {{ .Values.global.tenancyMode }}
+  Environment:  {{ .Values.global.env }}
 
 Active Bulkheads & Optional Components:
   - Operations API:        {{ .Values.api.enabled }} (Service: {{ .Release.Name }}-api:{{ .Values.api.service.port }}, readiness: /readyz)

@@ -1,8 +1,10 @@
-# Cloud-agnostic, zero-trust defaults for a Single-Tenant Utility Cell
-# Compatible with AWS EKS, Azure AKS, GCP GKE, Red Hat OpenShift, Rancher RKE2, and Air-Gapped K8s.
+# Cloud-agnostic, zero-trust defaults for an Integrena Cell (single-tenant dedicated or multi-tenant shared pool)
+# Compatible with AWS EKS, Azure AKS, GCP GKE, OCI OKE, Red Hat OpenShift, Rancher RKE2, and Air-Gapped K8s.
 
 global:
-  utilityId: "reference-sandbox"
+  cellId: "reference-sandbox"
+  tenancyMode: "dedicated"
+  mtAppSlug: "platform"
   env: "dev"
   imageRegistry: "ghcr.io/integrena"
   # When non-empty (e.g. "harbor.utility.local/mirror"), overrides BOTH first-party and third-party image registries.
@@ -72,14 +74,16 @@ externalSecrets:
   enabled: true
   refreshInterval: "15m"
   databaseSecretName: "integrena-db-credentials"
+  controlPlaneDatabaseSecretName: "integrena-cp-db-credentials"
   cellSecretsName: "integrena-cell-secrets"
   objectStoreSecretName: "integrena-object-store-credentials"
   egressMtlsSecretName: "integrena-egress-mtls-certs"
   secretStoreRef:
     kind: ClusterSecretStore
-    name: utility-secret-store
+    name: cell-secret-store
   remoteKeys:
     databaseUrl: "integrena/database/url"
+    controlPlaneDatabaseUrl: "integrena/control_plane_database/url"
     oidcClientSecret: "integrena/oidc/client_secret"
     objectStoreAccessKey: "integrena/object_store/access_key"
     objectStoreSecretKey: "integrena/object_store/secret_key"
@@ -392,5 +396,5 @@ observability:
   prometheusRules:
     enabled: false
     labels: {}
-    stormLatencySlaSeconds: 5
-    quarantineRatioThreshold: 0.05
+    # Open-closed domain/vertical SLA Prometheus alert rules appended to integrena.cell.sla group.
+    customRules: []

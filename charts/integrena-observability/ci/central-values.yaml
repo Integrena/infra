@@ -1,6 +1,7 @@
 # CI Profile: Central Ops Management Cluster (OpenObserve HA + Keycloak OIDC OAuth2 Proxy + Provisioner PostSync Job)
 global:
-  utilityId: "integrena-ops"
+  cellId: "integrena-ops"
+  tenancyMode: "multi_tenant"
   env: "prod"
   clusterName: "integrena-ops-mgmt"
   imageRegistry: "ghcr.io/integrena"

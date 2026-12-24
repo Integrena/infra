@@ -1,7 +1,8 @@
 # T2 — Mid-Size Utility Sizing Profile (250K – 2M meters · Regional Utility)
 # Enables API HPA + KEDA Kafka lag autoscaling on stream workers.
 global:
-  utilityId: "t2-mid-utility"
+  cellId: "t2-mid-cell"
+  tenancyMode: "dedicated"
   env: "prod"
 
 api:

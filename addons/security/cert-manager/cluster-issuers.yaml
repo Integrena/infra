@@ -10,7 +10,7 @@ metadata:
 spec:
   vault:
     server: https://openbao.integrena-platform.svc.cluster.local:8200
-    path: pki_int/sign/integrena-utility-cell
+    path: pki_int/sign/integrena-cell
     auth:
       kubernetes:
         mountPath: /v1/auth/kubernetes
@@ -21,14 +21,14 @@ spec:
 apiVersion: cert-manager.io/v1
 kind: ClusterIssuer
 metadata:
-  name: integrena-utility-private-ca
+  name: integrena-cell-private-ca
   labels:
     app.kubernetes.io/part-of: integrena-platform
     integrena.io/lifecycle-layer: L3-addons
 spec:
   ca:
-    # Provisioned by utility IT / ESO in the cert-manager namespace (tls.crt + tls.key)
-    secretName: utility-intermediate-ca-key-pair
+    # Provisioned by platform IT / ESO in the cert-manager namespace (tls.crt + tls.key)
+    secretName: cell-intermediate-ca-key-pair
 ---
 apiVersion: cert-manager.io/v1
 kind: Certificate
@@ -48,7 +48,7 @@ spec:
   usages:
     - server auth
   dnsNames:
-    - ops.utility.internal
+    - ops.cell.internal
   issuerRef:
     name: integrena-openbao-pki
     kind: ClusterIssuer
