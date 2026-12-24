@@ -65,7 +65,7 @@ flowchart LR
 ## Repository Layout
 * `charts/integrena-cell/` — Universal SemVer OCI Helm chart + strict `values.schema.json` + Gateway API `HTTPRoute` / opt-in `Ingress` + `helm-unittest` suites + `ci/{dev,prod,onprem}-values.yaml` + `profiles/t{1,2,3,4}-*.yaml`.
 * `charts/integrena-observability/` — Self-hosted OpenObserve HA + OTel Collector (`k8sobjects`, `kubeletstats`) + `kube-state-metrics` + OAuth2 Proxy Helm chart.
-* `addons/` — Cluster-scoped L3 add-on configs grouped by function (`catalog.yaml`, `security/{kyverno,cert-manager,trivy-operator}`, `autoscaling/keda`, `backup/velero`).
+* `addons/` — Cluster-scoped L3 add-on configs grouped by function (`catalog.yaml`, `security/{kyverno,cert-manager,trivy-operator}`, `autoscaling/keda`, `backup/velero`, `operations/headlamp`).
 * `gitops/argocd/` — Hardened Per-Customer In-Cluster Argo CD values, L5 cell & L3 platform `AppProject`, `Application`, and multi-env `ApplicationSet` templates.
 * `providers/{aws,azure,gcp,oci,onprem}/` — Standardized OpenTofu (`>= 1.8.0`) provider modules, AWS L1 Karpenter reference, and On-Prem CR reference manifests (`providers/onprem/manifests/`).
 * `terragrunt/` — DRY OpenTofu orchestration (`root.hcl`), isolated per-cell remote state (`<cell_id>/<env>`), and T1–T4 multi-cloud sizing profiles.
