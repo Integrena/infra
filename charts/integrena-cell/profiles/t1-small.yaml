@@ -1,0 +1,63 @@
+# T1 — Small Utility Sizing Profile (< 250K meters · Municipal / Co-op / Sandbox)
+# Aligns 1:1 with docs/sizing-and-cost/utility-tiers-and-oci-cost-model.md
+global:
+  utilityId: "t1-small-utility"
+  env: "prod"
+
+api:
+  autoscalingEnabled: true
+  replicaCount: 2
+  minReplicas: 2
+  maxReplicas: 6
+  minAvailable: 1
+  resources:
+    requests:
+      cpu: "250m"
+      memory: "512Mi"
+      ephemeral-storage: "256Mi"
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+      ephemeral-storage: "512Mi"
+
+web:
+  replicaCount: 2
+  minAvailable: 1
+
+gateway:
+  enabled: true
+  parentRefs:
+    - name: "integrena-internal-gateway"
+      namespace: "envoy-gateway-system"
+      sectionName: "https"
+  hostnames:
+    - "ops.small-utility.internal"
+
+workers:
+  stream:
+    autoscalingEnabled: true
+    replicaCount: 2
+    minReplicas: 2
+    maxReplicas: 6
+    minAvailable: 1
+  critical:
+    autoscalingEnabled: true
+    replicaCount: 2
+    minReplicas: 2
+    maxReplicas: 6
+    minAvailable: 1
+  default:
+    replicaCount: 2
+    minAvailable: 1
+  batch:
+    replicaCount: 2
+    minAvailable: 1
+    resources:
+      requests:
+        cpu: "1000m"
+        memory: "2Gi"
+        ephemeral-storage: "1Gi"
+      limits:
+        cpu: "2000m"
+        memory: "4Gi"
+        ephemeral-storage: "2Gi"

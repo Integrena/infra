@@ -33,6 +33,11 @@ EXPECTED_ALERT_NAMES = (
     "IntegrenaPostgresConnectionSaturation",
     "IntegrenaClickHousePartsHigh",
     "IntegrenaApiServerErrorRate",
+    "IntegrenaNodeDiskPressureHigh",
+    "IntegrenaPvcUsageCritical",
+    "IntegrenaPodCrashLoopBackOff",
+    "IntegrenaPodOomKilled",
+    "IntegrenaCertExpiringSoon",
 )
 
 
@@ -45,6 +50,9 @@ def test_alert_specs_cover_all_core_infra_slas() -> None:
     for spec in specs:
         assert spec.remediation_hint
         assert spec.period_minutes > 0
+    by_name = {spec.name: spec for spec in specs}
+    assert "min(" in by_name["IntegrenaPvcUsageCritical"].promql
+    assert "max(" not in by_name["IntegrenaPvcUsageCritical"].promql
 
 
 def test_retention_specs_define_bounded_storage_windows() -> None:
@@ -53,6 +61,7 @@ def test_retention_specs_define_bounded_storage_windows() -> None:
     assert by_key[("_o2_dbm_server", StreamType.LOGS)] == 7
     assert by_key[("default", StreamType.LOGS)] == 30
     assert by_key[("default", StreamType.TRACES)] == 30
+    assert by_key[("k8s_events", StreamType.LOGS)] == 30
 
 
 def test_provision_alerts_reconciles_rules_with_retention(tmp_path: Path) -> None:
@@ -180,7 +189,7 @@ def test_provision_all_orchestrates_dashboards_alerts_with_encoded_org() -> None
     assert report.alerts.destination_action is ProvisionAction.SKIPPED
     assert report.alerts.alerts_created == len(EXPECTED_ALERT_NAMES)
     assert report.alerts.alerts_skipped == 0
-    assert report.alerts.retention_applied == 3
+    assert report.alerts.retention_applied == 4
     assert any("/api/acme%20utility%2Fprod/dashboards" in p for p in paths_seen)
 
 

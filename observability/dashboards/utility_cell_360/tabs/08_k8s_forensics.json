@@ -1,0 +1,114 @@
+{
+  "tabId": "k8s_forensics",
+  "name": "K8s & Crash Forensics",
+  "panels": [
+    {
+      "id": "k8s_crashloop_pods",
+      "type": "metric",
+      "span": "quarter",
+      "unit": "numbers",
+      "title": "CrashLoopBackOff Containers",
+      "description": "Containers currently in CrashLoopBackOff across cell and platform namespaces",
+      "drilldownLogs": {
+        "name": "Inspect Kubernetes Warning & Crash Events",
+        "sql": "SELECT * FROM \"k8s_events\" WHERE type = 'Warning' ORDER BY _timestamp DESC"
+      },
+      "queries": [
+        { "query": "sum(kube_pod_container_status_waiting_reason{reason=\"CrashLoopBackOff\"})" }
+      ]
+    },
+    {
+      "id": "k8s_oomkilled_pods",
+      "type": "metric",
+      "span": "quarter",
+      "unit": "numbers",
+      "title": "OOMKilled Containers",
+      "description": "Containers whose last termination reason was OOMKilled (exit code 137)",
+      "drilldownLogs": {
+        "name": "Inspect OOMKill Kubernetes Events",
+        "sql": "SELECT * FROM \"k8s_events\" WHERE reason LIKE '%OOM%' OR message LIKE '%OOM%' ORDER BY _timestamp DESC"
+      },
+      "queries": [
+        { "query": "sum(kube_pod_container_status_last_terminated_reason{reason=\"OOMKilled\"})" }
+      ]
+    },
+    {
+      "id": "k8s_max_node_disk_pct",
+      "type": "metric",
+      "span": "quarter",
+      "unit": "percent",
+      "title": "Peak Node Disk Utilization (%)",
+      "description": "Highest filesystem utilization across cluster nodes (alert > 75%, critical > 85%)",
+      "queries": [
+        { "query": "100 * max(k8s_node_filesystem_usage / clamp_min(k8s_node_filesystem_capacity, 1))" }
+      ]
+    },
+    {
+      "id": "k8s_min_cert_days",
+      "type": "metric",
+      "span": "quarter",
+      "unit": "numbers",
+      "title": "Min TLS Cert Days Remaining",
+      "description": "Shortest remaining validity across all cert-manager managed TLS/mTLS certificates",
+      "queries": [
+        { "query": "min(certmanager_certificate_expiration_timestamp_seconds - time()) / 86400" }
+      ]
+    },
+    {
+      "id": "k8s_node_disk_trend",
+      "type": "line",
+      "span": "half",
+      "unit": "percent",
+      "title": "Node Filesystem Utilization by Node (%)",
+      "description": "Per-node root disk fill trend to catch DiskPressure before PostgreSQL or Kafka failures",
+      "queries": [
+        {
+          "query": "100 * k8s_node_filesystem_usage / clamp_min(k8s_node_filesystem_capacity, 1)",
+          "legend": "{k8s_node_name}"
+        }
+      ]
+    },
+    {
+      "id": "k8s_pvc_free_pct",
+      "type": "line",
+      "span": "half",
+      "unit": "percent",
+      "title": "PVC Free Capacity Remaining (%)",
+      "description": "Percentage of available space remaining on PersistentVolumeClaims across stateful workloads",
+      "queries": [
+        {
+          "query": "100 * k8s_volume_available / clamp_min(k8s_volume_capacity, 1)",
+          "legend": "{k8s_persistentvolumeclaim_name}"
+        }
+      ]
+    },
+    {
+      "id": "k8s_pod_restarts_rate",
+      "type": "line",
+      "span": "half",
+      "unit": "numbers",
+      "title": "Container Restarts (15m Delta)",
+      "description": "Sudden container restart spikes correlated with deploys or resource starvation",
+      "queries": [
+        {
+          "query": "sum by (namespace, pod, container) (increase(kube_pod_container_status_restarts_total[15m]))",
+          "legend": "{namespace}/{pod}:{container}"
+        }
+      ]
+    },
+    {
+      "id": "k8s_pending_unschedulable",
+      "type": "line",
+      "span": "half",
+      "unit": "numbers",
+      "title": "Pending & Unschedulable Pods by Namespace",
+      "description": "Pods stuck in Pending state due to node CPU/RAM exhaustion or PVC binding delays",
+      "queries": [
+        {
+          "query": "sum by (namespace) (kube_pod_status_phase{phase=\"Pending\"})",
+          "legend": "{namespace}"
+        }
+      ]
+    }
+  ]
+}

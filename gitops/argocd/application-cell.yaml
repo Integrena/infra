@@ -30,6 +30,11 @@ spec:
   ignoreDifferences:
     - group: apps
       kind: Deployment
+      name: integrena-cell-api
+      jsonPointers:
+        - /spec/replicas
+    - group: apps
+      kind: Deployment
       name: integrena-cell-stream-worker
       jsonPointers:
         - /spec/replicas

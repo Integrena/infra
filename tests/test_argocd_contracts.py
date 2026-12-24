@@ -9,7 +9,13 @@ from _contract_helpers import ARGOCD_DIR
 
 @pytest.mark.parametrize(
     "filename",
-    ["appproject-cell.yaml", "application-cell.yaml", "applicationset-multi-env.yaml"],
+    [
+        "appproject-cell.yaml",
+        "application-cell.yaml",
+        "applicationset-multi-env.yaml",
+        "appproject-addons.yaml",
+        "applicationset-addons.yaml",
+    ],
 )
 def test_argocd_manifests_target_local_cluster_only(filename: str) -> None:
     raw = (ARGOCD_DIR / filename).read_text(encoding="utf-8")
@@ -22,9 +28,9 @@ def test_argocd_manifests_target_local_cluster_only(filename: str) -> None:
 def test_argocd_application_scopes_replica_ignore_to_autoscaled_workers() -> None:
     app_raw = (ARGOCD_DIR / "application-cell.yaml").read_text(encoding="utf-8")
     appset_raw = (ARGOCD_DIR / "applicationset-multi-env.yaml").read_text(encoding="utf-8")
-    for worker_name in ("stream-worker", "critical-worker"):
-        assert f"name: integrena-cell-{worker_name}" in app_raw
-        assert f'name: "integrena-cell-{{{{.env}}}}-{worker_name}"' in appset_raw
+    for workload_name in ("api", "stream-worker", "critical-worker"):
+        assert f"name: integrena-cell-{workload_name}" in app_raw
+        assert f'name: "integrena-cell-{{{{.env}}}}-{workload_name}"' in appset_raw
 
 
 def test_argocd_values_enforce_restricted_pss() -> None:

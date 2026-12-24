@@ -1,0 +1,53 @@
+# Declarative L3 Cluster Platform Add-On Catalog (Strictly Self-Hosted & Air-Gap Native)
+# Every component operates 100% inside the single-tenant utility cluster with zero external SaaS or public LLM calls.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: integrena-addons-catalog
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+    integrena.io/lifecycle-layer: L3-addons
+data:
+  catalog.yaml: |
+    tiers:
+      t1-small:
+        argocd: true
+        externalSecretsOperator: true
+        certManager: true
+        kyverno: true
+        observability: true
+        gatewayApi: true
+        keda: false
+        trivyOperator: false
+        velero: false
+      t2-mid:
+        argocd: true
+        externalSecretsOperator: true
+        certManager: true
+        kyverno: true
+        observability: true
+        gatewayApi: true
+        keda: true
+        trivyOperator: true
+        velero: true
+      t3-large:
+        argocd: true
+        externalSecretsOperator: true
+        certManager: true
+        kyverno: true
+        observability: true
+        gatewayApi: true
+        keda: true
+        trivyOperator: true
+        velero: true
+      t4-mega:
+        argocd: true
+        externalSecretsOperator: true
+        certManager: true
+        kyverno: true
+        observability: true
+        gatewayApi: true
+        keda: true
+        trivyOperator: true
+        velero: true

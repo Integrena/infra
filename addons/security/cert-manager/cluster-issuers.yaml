@@ -1,0 +1,55 @@
+# Air-Gap-Native cert-manager ClusterIssuers & Operations Cockpit TLS Certificate
+# Integrates natively with On-Prem OpenBao / Vault PKI or a Utility Internal CA — zero internet ACME required.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: integrena-openbao-pki
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+    integrena.io/lifecycle-layer: L3-addons
+spec:
+  vault:
+    server: https://openbao.integrena-platform.svc.cluster.local:8200
+    path: pki_int/sign/integrena-utility-cell
+    auth:
+      kubernetes:
+        mountPath: /v1/auth/kubernetes
+        role: cert-manager-issuer
+        serviceAccountRef:
+          name: cert-manager
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: integrena-utility-private-ca
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+    integrena.io/lifecycle-layer: L3-addons
+spec:
+  ca:
+    # Provisioned by utility IT / ESO in the cert-manager namespace (tls.crt + tls.key)
+    secretName: utility-intermediate-ca-key-pair
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: integrena-ops-cockpit-tls
+  namespace: integrena-prod
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+spec:
+  secretName: integrena-ops-tls
+  duration: 2160h # 90 days
+  renewBefore: 720h # Auto-renew 30 days before expiry
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  usages:
+    - server auth
+  dnsNames:
+    - ops.utility.internal
+  issuerRef:
+    name: integrena-openbao-pki
+    kind: ClusterIssuer
+    group: cert-manager.io

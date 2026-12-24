@@ -1,0 +1,29 @@
+output "foundation_context" {
+  description = "L1 Foundation outputs consumed declaratively by L2 providers/gcp/data via Terragrunt dependency."
+  value = {
+    vpc_network_id    = google_compute_network.cell.id
+    psa_peering_name  = google_service_networking_connection.private_vpc_connection.peering
+    kms_crypto_key_id = google_kms_crypto_key.cell.id
+    cluster_name      = google_container_cluster.cell.name
+  }
+}
+
+output "secret_store_config" {
+  description = "External Secrets Operator (ESO) backend metadata for GCP Secret Manager."
+  value = {
+    provider         = "gcp"
+    project_id       = var.project_id
+    kms_key_id       = google_kms_crypto_key.cell.id
+    eso_sa_email     = google_service_account.eso.email
+    secret_store_ref = "utility-secret-store"
+  }
+}
+
+output "argocd_bootstrap_info" {
+  description = "Per-Customer In-Cluster Argo CD deployment status."
+  value = {
+    bootstrapped  = var.bootstrap_argocd
+    namespace     = "argocd"
+    chart_version = var.argocd_chart_version
+  }
+}

@@ -54,9 +54,15 @@ spec:
     - Egress
   ingress:
     - from:
+        {{- if .Values.gateway.enabled }}
+        - namespaceSelector:
+            matchLabels:
+              {{- toYaml .Values.security.gatewayNamespaceSelector | nindent 14 }}
+        {{- else }}
         - namespaceSelector:
             matchLabels:
               {{- toYaml .Values.security.ingressNamespaceSelector | nindent 14 }}
+        {{- end }}
         {{- if .Values.observability.serviceMonitor.enabled }}
         - namespaceSelector:
             matchLabels:
@@ -100,9 +106,15 @@ spec:
     - Ingress
   ingress:
     - from:
+        {{- if .Values.gateway.enabled }}
+        - namespaceSelector:
+            matchLabels:
+              {{- toYaml .Values.security.gatewayNamespaceSelector | nindent 14 }}
+        {{- else }}
         - namespaceSelector:
             matchLabels:
               {{- toYaml .Values.security.ingressNamespaceSelector | nindent 14 }}
+        {{- end }}
       ports:
         - protocol: TCP
           port: {{ .Values.web.service.port }}

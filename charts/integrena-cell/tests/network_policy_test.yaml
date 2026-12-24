@@ -61,3 +61,37 @@ tests:
           path: metadata.labels["integrena.io/bulkhead"]
           value: egress
         documentIndex: 9
+
+  - it: restricts api and web ingress strictly to gatewayNamespaceSelector when gateway is enabled
+    template: network-policy-bulkhead.yaml
+    set:
+      gateway.enabled: true
+    asserts:
+      - contains:
+          path: spec.ingress[0].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: envoy-gateway-system
+        documentIndex: 2
+      - notContains:
+          path: spec.ingress[0].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: ingress-nginx
+        documentIndex: 2
+      - contains:
+          path: spec.ingress[0].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: envoy-gateway-system
+        documentIndex: 3
+      - notContains:
+          path: spec.ingress[0].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: ingress-nginx
+        documentIndex: 3

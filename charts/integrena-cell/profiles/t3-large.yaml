@@ -1,0 +1,101 @@
+# T3 — Large Utility Sizing Profile (2M – 15M meters · Tier-1 IOU)
+# Enables high-RAM AMI batch pool, Polaris Iceberg Catalog, SFTPGo, ClickHouse hot sink, and dedicated egress bulkhead.
+global:
+  utilityId: "t3-large-iou"
+  env: "prod"
+
+api:
+  autoscalingEnabled: true
+  replicaCount: 4
+  minReplicas: 4
+  maxReplicas: 20
+  minAvailable: 2
+  resources:
+    requests:
+      cpu: "1000m"
+      memory: "2Gi"
+      ephemeral-storage: "512Mi"
+    limits:
+      cpu: "2000m"
+      memory: "4Gi"
+      ephemeral-storage: "1Gi"
+
+web:
+  replicaCount: 3
+  minAvailable: 2
+
+gateway:
+  enabled: true
+  parentRefs:
+    - name: "integrena-internal-gateway"
+      namespace: "envoy-gateway-system"
+      sectionName: "https"
+  hostnames:
+    - "ops.large-iou.internal"
+
+workers:
+  stream:
+    autoscalingEnabled: true
+    replicaCount: 4
+    minReplicas: 4
+    maxReplicas: 40
+    minAvailable: 2
+    keda:
+      enabled: true
+      topic: "energy.outages.realtime"
+      consumerGroup: "integrena-stream-workers"
+      lagThreshold: "500"
+  critical:
+    autoscalingEnabled: true
+    replicaCount: 4
+    minReplicas: 4
+    maxReplicas: 25
+    minAvailable: 2
+  default:
+    replicaCount: 4
+    minAvailable: 2
+  batch:
+    replicaCount: 6
+    minAvailable: 4
+    resources:
+      requests:
+        cpu: "4000m"
+        memory: "8Gi"
+        ephemeral-storage: "4Gi"
+      limits:
+        cpu: "8000m"
+        memory: "16Gi"
+        ephemeral-storage: "8Gi"
+  egress:
+    - slug: "primary-hes"
+      replicaCount: 3
+      minAvailable: 2
+      maxRequestsPerSecond: 25
+      resources:
+        requests:
+          cpu: "500m"
+          memory: "1Gi"
+          ephemeral-storage: "256Mi"
+        limits:
+          cpu: "1500m"
+          memory: "2Gi"
+          ephemeral-storage: "512Mi"
+
+optionalComponents:
+  sftpgo:
+    enabled: true
+    replicaCount: 2
+  polarisIcebergCatalog:
+    enabled: true
+    replicaCount: 2
+  clickhouseHotSink:
+    enabled: true
+
+authzManifest:
+  enabled: true
+
+observability:
+  serviceMonitor:
+    enabled: true
+  prometheusRules:
+    enabled: true

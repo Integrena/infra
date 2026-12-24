@@ -91,6 +91,71 @@
       "silenceMinutes": 10,
       "description": "Integrena Operations API returned HTTP 5xx server errors.",
       "remediationHint": "Filter OpenObserve Traces and Logs by status_code >= 500 or X-Trace-Id to isolate the failing route."
+    },
+    {
+      "name": "IntegrenaNodeDiskPressureHigh",
+      "component": "kubernetes",
+      "severity": "warning",
+      "streamName": "k8s_node_filesystem_usage",
+      "promql": "100 * max(k8s_node_filesystem_usage / clamp_min(k8s_node_filesystem_capacity, 1))",
+      "operator": ">",
+      "threshold": 75,
+      "periodMinutes": 5,
+      "silenceMinutes": 15,
+      "description": "Kubernetes node filesystem usage exceeded 75% (early warning before No space left on device crashes).",
+      "remediationHint": "Inspect K8s & Crash Forensics tab Node Disk Utilization, reclaim stale container image/build cache, or expand node root volumes."
+    },
+    {
+      "name": "IntegrenaPvcUsageCritical",
+      "component": "kubernetes",
+      "severity": "critical",
+      "streamName": "k8s_volume_available",
+      "promql": "100 * min(k8s_volume_available / clamp_min(k8s_volume_capacity, 1))",
+      "operator": "<",
+      "threshold": 20,
+      "periodMinutes": 5,
+      "silenceMinutes": 15,
+      "description": "A Kubernetes PersistentVolumeClaim has less than 20% free space remaining (PostgreSQL, Kafka, or OpenObserve risk).",
+      "remediationHint": "Inspect K8s & Crash Forensics tab PVC Free Capacity and expand the affected PVC StorageClass volume before WAL/broker exhaustion."
+    },
+    {
+      "name": "IntegrenaPodCrashLoopBackOff",
+      "component": "kubernetes",
+      "severity": "critical",
+      "streamName": "kube_pod_container_status_waiting_reason",
+      "promql": "sum(kube_pod_container_status_waiting_reason{reason=\"CrashLoopBackOff\"})",
+      "operator": ">",
+      "threshold": 0,
+      "periodMinutes": 2,
+      "silenceMinutes": 10,
+      "description": "One or more Utility Cell or platform pods entered CrashLoopBackOff.",
+      "remediationHint": "Open K8s & Crash Forensics tab drilldown into k8s_events or run scripts/ops/diag_bundle.py to capture previous crash logs and exit codes."
+    },
+    {
+      "name": "IntegrenaPodOomKilled",
+      "component": "kubernetes",
+      "severity": "critical",
+      "streamName": "kube_pod_container_status_last_terminated_reason",
+      "promql": "sum(kube_pod_container_status_last_terminated_reason{reason=\"OOMKilled\"})",
+      "operator": ">",
+      "threshold": 0,
+      "periodMinutes": 2,
+      "silenceMinutes": 15,
+      "description": "One or more containers were terminated with OOMKilled (exit code 137).",
+      "remediationHint": "Inspect K8s & Crash Forensics tab container memory trend and bump the affected bulkhead memory limit in the utility sizing profile."
+    },
+    {
+      "name": "IntegrenaCertExpiringSoon",
+      "component": "security-tls",
+      "severity": "warning",
+      "streamName": "certmanager_certificate_expiration_timestamp_seconds",
+      "promql": "min(certmanager_certificate_expiration_timestamp_seconds - time()) / 86400",
+      "operator": "<",
+      "threshold": 14,
+      "periodMinutes": 15,
+      "silenceMinutes": 60,
+      "description": "A cert-manager TLS/mTLS certificate will expire in fewer than 14 days.",
+      "remediationHint": "Inspect cert-manager Certificate and ClusterIssuer status (OpenBao PKI / Private CA) via kubectl or diag_bundle.py."
     }
   ]
 }

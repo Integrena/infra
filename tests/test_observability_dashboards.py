@@ -33,6 +33,7 @@ EXPECTED_TABS = (
     "Temporal",
     "Storage & Ingress",
     "Keycloak & API",
+    "K8s & Crash Forensics",
 )
 EXPECTED_VARIABLES = ("service_instance_id", "host_name", "topic")
 

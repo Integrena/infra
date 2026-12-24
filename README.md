@@ -63,8 +63,15 @@ flowchart LR
 | **GitOps Delivery** | In-Cluster Pull-Only Argo CD | In-Cluster Pull-Only Argo CD | In-Cluster Pull-Only Argo CD | In-Cluster Pull-Only Argo CD + Air-Gap Mirror |
 
 ## Repository Layout
-* `charts/integrena-cell/` — Universal SemVer OCI Helm chart + strict `values.schema.json` + `helm-unittest` suites + `ci/{dev,prod,onprem}-values.yaml`.
-* `gitops/argocd/` — Hardened Per-Customer In-Cluster Argo CD values, `AppProject`, `Application`, and multi-env `ApplicationSet` templates.
-* `providers/{aws,azure,gcp,onprem}/` — Standardized OpenTofu (`>= 1.8.0`) provider modules + On-Prem CR reference manifests (`providers/onprem/manifests/`).
+* `charts/integrena-cell/` — Universal SemVer OCI Helm chart + strict `values.schema.json` + Gateway API `HTTPRoute` / opt-in `Ingress` + `helm-unittest` suites + `ci/{dev,prod,onprem}-values.yaml` + `profiles/t{1,2,3,4}-*.yaml`.
+* `charts/integrena-observability/` — Self-hosted OpenObserve HA + OTel Collector (`k8sobjects`, `kubeletstats`) + `kube-state-metrics` + OAuth2 Proxy Helm chart.
+* `addons/` — Cluster-scoped L3 add-on configs grouped by function (`catalog.yaml`, `security/{kyverno,cert-manager,trivy-operator}`, `autoscaling/keda`, `backup/velero`).
+* `gitops/argocd/` — Hardened Per-Customer In-Cluster Argo CD values, L5 cell & L3 platform `AppProject`, `Application`, and multi-env `ApplicationSet` templates.
+* `providers/{aws,azure,gcp,oci,onprem}/` — Standardized OpenTofu (`>= 1.8.0`) provider modules, AWS L1 Karpenter reference, and On-Prem CR reference manifests (`providers/onprem/manifests/`).
+* `terragrunt/` — DRY OpenTofu orchestration (`root.hcl`), isolated per-utility remote state, and T1–T4 multi-cloud sizing profiles.
+* `observability/` — OpenObserve dashboards-as-code (8 tabs incl. K8s & Crash Forensics), 12 proactive alerts-as-code, and stream retention policies.
+* `scripts/ops/diag_bundle.py` — Air-gap-native, secret-scrubbed forensic diagnostic snapshot CLI.
 * `airgap-bundle/` — Offline Cosign-signed OCI image + Helm chart + CycloneDX SBOM + `images.manifest` packager, verifier, and private-registry importer.
-* `tests/` — Static & schema contract tests (`pytest tests/`).
+* `docs/` — Architecture, security, sizing, and lifecycle blueprints (see [infrastructure-lifecycle-and-delivery-taxonomy.md](./docs/architecture/infrastructure-lifecycle-and-delivery-taxonomy.md)).
+* `infracost.yml`, `release-please-config.json`, `Justfile`, `Tiltfile`, `.pre-commit-config.yaml` — CI FinOps diffs, automated SemVer releases, and local `kind` developer DX.
+* `tests/` — Static, schema, observability, L3 add-on, delivery automation, and diagnostic unit/contract tests (`pytest tests/`).

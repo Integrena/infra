@@ -1,0 +1,41 @@
+# Fast local pre-push / pre-commit quality gates for Integrena Infra
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+        args: ["--allow-multiple-documents"]
+        exclude: "^charts/.*/templates/"
+      - id: check-json
+      - id: check-merge-conflict
+      - id: detect-private-key
+
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: Ruff Lint (observability, scripts, tests)
+        entry: uv run --no-project ruff check --line-length 120 observability/ scripts/ tests/
+        language: system
+        pass_filenames: false
+      - id: ruff-format-check
+        name: Ruff Format Check
+        entry: uv run --no-project ruff format --check --line-length 120 observability/ scripts/ tests/
+        language: system
+        pass_filenames: false
+      - id: mypy-strict
+        name: Mypy Strict Type Check
+        entry: uv run --no-project mypy --strict observability/ scripts/
+        language: system
+        pass_filenames: false
+      - id: docs-check
+        name: Documentation Link & Hygiene Check
+        entry: uv run --no-project python scripts/ci/check_docs.py
+        language: system
+        pass_filenames: false
+      - id: helm-lint
+        name: Helm Strict Lint (All Charts & T1-T4 Profiles)
+        entry: bash scripts/ci/render_charts.sh --all --lint --out-dir /tmp/precommit-rendered
+        language: system
+        pass_filenames: false

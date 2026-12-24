@@ -103,7 +103,7 @@ Because `energy_canonical`, `energy_ami`, and `energy_connectors` depend strictl
 
 | Layer | Cloud-Agnostic Default | Swappable Alternatives (Same Port Contract) |
 | :--- | :--- | :--- |
-| **Silver / Hot Time-Series Store** | `IcebergSilverAdapter` (Polaris Iceberg REST + S3/MinIO) + DuckDB | **`ClickHouseSilverAdapter`** (native `ArrowStream` ingest, `ReplacingMergeTree(revision)`), `CompositeSilverSink` (Iceberg + ClickHouse), or Snowflake/Databricks |
+| **Silver / Hot Time-Series Store** | `IcebergSilverAdapter` (Polaris Iceberg REST + S3-Compatible Store) + PyArrow | **`ClickHouseSilverAdapter`** (native `ArrowStream` ingest, `ReplacingMergeTree(revision)`), `CompositeSilverSink` (Iceberg + ClickHouse), or Snowflake/Databricks |
 | **Event Streaming Bus** | Apache Kafka Wire Protocol (Redpanda / Strimzi) | Amazon MSK, Confluent Cloud, or Azure Event Hubs (Kafka API) |
 | **Object Storage & Secrets** | `obstore` S3-Compatible API (MinIO / S3) + K8s External Secrets Operator | Azure ADLS Gen2 + Key Vault, GCP GCS + Secret Manager, or On-Prem OpenBao/Vault |
 | **Container Orchestrator** | Kubernetes (`charts/integrena-cell` Helm Chart) | Amazon EKS, Azure AKS, GCP GKE, Red Hat OpenShift, Rancher RKE2, Bare-Metal K8s |

@@ -24,6 +24,9 @@ security:
     kubernetes.io/metadata.name: kube-system
   ingressNamespaceSelector:
     kubernetes.io/metadata.name: ingress-nginx
+  # Namespace hosting the utility's Kubernetes Gateway API controller (Envoy Gateway, Cilium, OpenShift, Cloud GW)
+  gatewayNamespaceSelector:
+    kubernetes.io/metadata.name: envoy-gateway-system
   # Namespace hosting cluster-internal platform operators (On-Prem CloudNativePG, Strimzi, MinIO, Temporal, Keycloak)
   platformNamespaceSelector:
     kubernetes.io/metadata.name: integrena-platform
@@ -124,8 +127,12 @@ authzManifest:
 
 api:
   enabled: true
+  autoscalingEnabled: false
   replicaCount: 2
+  minReplicas: 2
+  maxReplicas: 10
   minAvailable: 1
+  targetCpuUtilizationPercentage: 70
   image:
     registry: ""
     repository: integrena-api
@@ -167,6 +174,19 @@ web:
       memory: "256Mi"
       ephemeral-storage: "256Mi"
 
+# Preferred modern routing: Kubernetes Gateway API (HTTPRoute) — 100% controller-agnostic.
+# Mutually exclusive with legacy ingress.enabled.
+gateway:
+  enabled: false
+  parentRefs:
+    - name: "integrena-internal-gateway"
+      namespace: "envoy-gateway-system"
+      sectionName: "https"
+  hostnames:
+    - "ops.utility.internal"
+  annotations: {}
+
+# Opt-in legacy fallback for older utility clusters without Gateway API CRDs enabled.
 ingress:
   enabled: false
   className: "nginx"
