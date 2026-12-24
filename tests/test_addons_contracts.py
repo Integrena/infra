@@ -81,7 +81,7 @@ def test_cert_manager_issuers_use_internal_pki_without_public_acme() -> None:
     assert len(docs) == 3
     kinds_and_names = {(d["kind"], d["metadata"]["name"]) for d in docs if isinstance(d, dict)}
     assert ("ClusterIssuer", "integrena-openbao-pki") in kinds_and_names
-    assert ("ClusterIssuer", "integrena-utility-private-ca") in kinds_and_names
+    assert ("ClusterIssuer", "integrena-cell-private-ca") in kinds_and_names
     assert ("Certificate", "integrena-ops-cockpit-tls") in kinds_and_names
     assert "letsencrypt" not in raw.lower()
     for doc in docs:

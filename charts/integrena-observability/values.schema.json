@@ -57,9 +57,10 @@
     "global": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["utilityId", "env", "imageRegistry"],
+      "required": ["cellId", "tenancyMode", "env", "imageRegistry"],
       "properties": {
-        "utilityId": { "type": "string", "minLength": 1, "maxLength": 63, "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" },
+        "cellId": { "type": "string", "minLength": 1, "maxLength": 63, "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" },
+        "tenancyMode": { "type": "string", "enum": ["dedicated", "multi_tenant"] },
         "env": { "type": "string", "enum": ["dev", "qa", "uat", "prod"] },
         "clusterName": { "type": "string" },
         "imageRegistry": { "type": "string", "minLength": 1 },

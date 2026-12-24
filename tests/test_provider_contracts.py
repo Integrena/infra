@@ -205,7 +205,32 @@ def test_onprem_reference_cr_manifests_match_outputs() -> None:
     assert "name: integrena-pg" in (manifests_dir / "postgres-cluster.yaml").read_text(encoding="utf-8")
     assert "name: integrena-kafka" in (manifests_dir / "kafka-cluster.yaml").read_text(encoding="utf-8")
     assert "integrena-worm-data" in (manifests_dir / "minio-tenant.yaml").read_text(encoding="utf-8")
-    assert "name: utility-secret-store" in (manifests_dir / "cluster-secret-store.yaml").read_text(encoding="utf-8")
+    assert "name: cell-secret-store" in (manifests_dir / "cluster-secret-store.yaml").read_text(encoding="utf-8")
+
+
+def test_all_provider_modules_use_neutral_cell_id_tenancy_mode_contract() -> None:
+    module_dirs = [p.parent for p in sorted(PROVIDERS_DIR.rglob("versions.tf"))]
+    assert len(module_dirs) == 9
+    for mod_dir in module_dirs:
+        hcl = load_hcl_dir(mod_dir)
+        assert 'variable "cell_id"' in hcl, f"{mod_dir} missing variable cell_id"
+        assert 'variable "tenancy_mode"' in hcl, f"{mod_dir} missing variable tenancy_mode"
+        assert 'contains(["dedicated", "multi_tenant"], var.tenancy_mode)' in hcl, (
+            f"{mod_dir} missing RuntimeSettings-aligned tenancy_mode validation"
+        )
+        assert "utility_id" not in hcl, f"{mod_dir} still references legacy utility_id"
+        assert "single_tenant" not in hcl, f"{mod_dir} must use 'dedicated' (matching TenancyMode.DEDICATED)"
+        if mod_dir.name in ("foundation", "onprem"):
+            outputs_hcl = (mod_dir / "outputs.tf").read_text(encoding="utf-8")
+            assert 'secret_store_ref = "cell-secret-store"' in outputs_hcl, (
+                f"{mod_dir}/outputs.tf must export cell-secret-store"
+            )
+            assert "utility-secret-store" not in outputs_hcl
+            assert "cell_id" in outputs_hcl
+            assert "tenancy_mode" in outputs_hcl
+    for cloud in ("azure", "oci"):
+        data_vars = (PROVIDERS_DIR / cloud / "data" / "variables.tf").read_text(encoding="utf-8")
+        assert 'variable "kafka_topics"' in data_vars, f"{cloud}/data must parameterize kafka_topics (OCP)"
 
 
 def test_dependabot_terraform_directories_match_all_provider_modules() -> None:

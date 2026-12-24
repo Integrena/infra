@@ -1,7 +1,8 @@
 # CI validation fixture: Development Utility Cell (AWS/Azure/GCP)
 # minAvailable: 0 prevents PodDisruptionBudget drain deadlocks on single-replica dev workloads.
 global:
-  utilityId: "acme-power-dev"
+  cellId: "acme-power-dev"
+  tenancyMode: "dedicated"
   env: "dev"
   imageRegistry: "ghcr.io/integrena"
 

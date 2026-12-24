@@ -1,6 +1,7 @@
 # CI Profile: Standalone All-in-One (Option B / Air-Gapped On-Prem Utility Cluster)
 global:
-  utilityId: "acme-onprem"
+  cellId: "acme-onprem"
+  tenancyMode: "dedicated"
   env: "prod"
   clusterName: "acme-onprem-rke2"
   imageRegistry: "ghcr.io/integrena"

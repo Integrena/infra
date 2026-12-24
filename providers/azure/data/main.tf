@@ -1,44 +1,16 @@
 locals {
-  name_prefix  = "integrena-${var.utility_id}-${var.env}"
-  storage_name = substr(replace("ig${var.utility_id}${var.env}data", "-", ""), 0, 24)
+  name_prefix  = "integrena-${var.cell_id}-${var.env}"
+  storage_name = substr(replace("ig${var.cell_id}${var.env}data", "-", ""), 0, 24)
   common_tags = merge(
     {
-      "integrena_utility_id" = var.utility_id
-      "integrena_env"        = var.env
-      "managed_by"           = "opentofu"
-      "integrena_layer"      = "L2-stateful-data"
+      "integrena_cell_id"      = var.cell_id
+      "integrena_tenancy_mode" = var.tenancy_mode
+      "integrena_env"          = var.env
+      "managed_by"             = "opentofu"
+      "integrena_layer"        = "L2-stateful-data"
     },
     var.tags
   )
-
-  # Canonical topic contract: integrena/solutions/energy/.../contracts/queues.py (UtilityTopic)
-  # and pubsub.topics.dlq_topic_for (DLQ topics retained 30 days for forensic replay).
-  eventhub_topics = {
-    "energy.outages.realtime" = {
-      partition_count   = 16
-      message_retention = 7
-    }
-    "energy.outages.realtime.dlq" = {
-      partition_count   = 8
-      message_retention = 30
-    }
-    "energy.commands.inbound" = {
-      partition_count   = 8
-      message_retention = 7
-    }
-    "energy.commands.inbound.dlq" = {
-      partition_count   = 4
-      message_retention = 30
-    }
-    "energy.hes.command_responses" = {
-      partition_count   = 8
-      message_retention = 7
-    }
-    "energy.hes.command_responses.dlq" = {
-      partition_count   = 4
-      message_retention = 30
-    }
-  }
 }
 
 # -----------------------------------------------------------------------------
@@ -187,7 +159,7 @@ resource "azurerm_eventhub_namespace" "storm_bus" {
 }
 
 resource "azurerm_eventhub" "cell_topics" {
-  for_each          = local.eventhub_topics
+  for_each          = var.kafka_topics
   name              = each.key
   namespace_id      = azurerm_eventhub_namespace.storm_bus.id
   partition_count   = each.value.partition_count

@@ -25,9 +25,20 @@ def test_terragrunt_root_configures_opentofu_isolated_state_multicloud_tags() ->
     assert "path_relative_to_include()" in root_hcl
     assert "basename(get_terragrunt_dir())" in root_hcl
     assert "encrypt      = true" in root_hcl
-    assert "freeform_tags = local.common_tags" in root_hcl
-    assert "labels = local.gcp_labels" in root_hcl
+    assert "tags = local.aws_tags" in root_hcl
+    assert "freeform_tags = local.underscore_tags" in root_hcl
+    assert "labels = local.underscore_tags" in root_hcl
+    assert '"integrena.io/cell-id"' in root_hcl
+    assert '"integrena.io/tenancy-mode"' in root_hcl
+    assert "integrena_cell_id" in root_hcl
+    assert "integrena_tenancy_mode" in root_hcl
+    assert "integrena:" not in root_hcl
     assert "state_endpoint" in root_hcl
+    assert "cell_id" in root_hcl
+    assert "tenancy_mode" in root_hcl
+    assert '"dedicated"' in root_hcl
+    assert "utility_id" not in root_hcl
+    assert "single_tenant" not in root_hcl
 
 
 def test_terragrunt_aws_example_separates_l1_foundation_l2_data_with_dependency() -> None:
@@ -55,6 +66,9 @@ def test_terragrunt_tshirt_profiles_cover_all_clouds_both_layers() -> None:
 def test_infracost_config_covers_all_split_cloud_layers_without_passwords() -> None:
     infracost_raw = (REPO_ROOT / "infracost.yml").read_text(encoding="utf-8")
     assert "password" not in infracost_raw.lower()
+    assert "utility_id" not in infracost_raw
+    assert "cell_id:" in infracost_raw
+    assert "tenancy_mode:" in infracost_raw
     infracost_doc: object = yaml.safe_load(infracost_raw)
     assert isinstance(infracost_doc, dict)
     paths = {p["path"] for p in infracost_doc["projects"]}

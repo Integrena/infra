@@ -7,7 +7,8 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 app.kubernetes.io/part-of: integrena-observability
 app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
 app.kubernetes.io/instance: {{ .Release.Name }}
-integrena.io/utility-id: {{ .Values.global.utilityId | quote }}
+integrena.io/cell-id: {{ .Values.global.cellId | quote }}
+integrena.io/tenancy-mode: {{ .Values.global.tenancyMode | quote }}
 integrena.io/env: {{ .Values.global.env | quote }}
 {{- with .Values.global.commonLabels }}
 {{ toYaml . }}

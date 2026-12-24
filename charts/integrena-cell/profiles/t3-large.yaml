@@ -1,7 +1,8 @@
 # T3 — Large Utility Sizing Profile (2M – 15M meters · Tier-1 IOU)
 # Enables high-RAM AMI batch pool, Polaris Iceberg Catalog, SFTPGo, ClickHouse hot sink, and dedicated egress bulkhead.
 global:
-  utilityId: "t3-large-iou"
+  cellId: "t3-large-cell"
+  tenancyMode: "dedicated"
   env: "prod"
 
 api:

@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "Integrena Single-Tenant Utility Cell Helm Values Schema",
+  "title": "Integrena Cell Helm Values Schema",
   "type": "object",
   "required": [
     "global",
@@ -72,13 +72,24 @@
   "properties": {
     "global": {
       "type": "object",
-      "required": ["utilityId", "env", "imageRegistry"],
+      "additionalProperties": false,
+      "required": ["cellId", "tenancyMode", "env", "imageRegistry"],
       "properties": {
-        "utilityId": {
+        "cellId": {
           "type": "string",
           "minLength": 1,
           "maxLength": 63,
           "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+        },
+        "tenancyMode": {
+          "type": "string",
+          "enum": ["dedicated", "multi_tenant"]
+        },
+        "mtAppSlug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 63,
+          "pattern": "^[a-z0-9]([-a-z0-9_]*[a-z0-9])?$"
         },
         "env": { "type": "string", "enum": ["dev", "qa", "uat", "prod"] },
         "imageRegistry": { "type": "string", "minLength": 1 },
@@ -181,6 +192,7 @@
         "enabled": { "type": "boolean" },
         "refreshInterval": { "type": "string", "minLength": 1 },
         "databaseSecretName": { "type": "string", "minLength": 1 },
+        "controlPlaneDatabaseSecretName": { "type": "string", "minLength": 1 },
         "cellSecretsName": { "type": "string", "minLength": 1 },
         "objectStoreSecretName": { "type": "string", "minLength": 1 },
         "egressMtlsSecretName": { "type": "string", "minLength": 1 },
@@ -198,6 +210,7 @@
           "additionalProperties": false,
           "properties": {
             "databaseUrl": { "type": "string", "minLength": 1 },
+            "controlPlaneDatabaseUrl": { "type": "string", "minLength": 1 },
             "oidcClientSecret": { "type": "string", "minLength": 1 },
             "objectStoreAccessKey": { "type": "string", "minLength": 1 },
             "objectStoreSecretKey": { "type": "string", "minLength": 1 },
@@ -554,11 +567,34 @@
         },
         "prometheusRules": {
           "type": "object",
-          "required": ["enabled", "stormLatencySlaSeconds", "quarantineRatioThreshold"],
+          "additionalProperties": false,
+          "required": ["enabled"],
           "properties": {
             "enabled": { "type": "boolean" },
-            "stormLatencySlaSeconds": { "type": "number", "exclusiveMinimum": 0 },
-            "quarantineRatioThreshold": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }
+            "labels": {
+              "type": "object",
+              "additionalProperties": { "type": "string" }
+            },
+            "customRules": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["alert", "expr"],
+                "properties": {
+                  "alert": { "type": "string", "minLength": 1 },
+                  "expr": { "type": "string", "minLength": 1 },
+                  "for": { "type": "string", "minLength": 1 },
+                  "labels": {
+                    "type": "object",
+                    "additionalProperties": { "type": "string" }
+                  },
+                  "annotations": {
+                    "type": "object",
+                    "additionalProperties": { "type": "string" }
+                  }
+                }
+              }
+            }
           }
         }
       }

@@ -50,7 +50,7 @@ spec:
           env:
             {{- include "integrena-cell.commonEnv" . | nindent 12 }}
             - name: OTEL_SERVICE_NAME
-              value: "{{ .Values.global.utilityId }}-integrena-api"
+              value: "{{ .Values.global.cellId }}-integrena-api"
             # optional: true supports passwordless IAM federation (AWS IRSA / GCP Workload Identity / Azure WI)
             - name: INTEGRENA_OBJECT_STORE_ACCESS_KEY
               valueFrom:

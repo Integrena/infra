@@ -1,6 +1,7 @@
 # CI validation fixture: Air-Gapped / Private On-Premises Utility Cell (Harbor + MinIO + SFTPGo + Polaris)
 global:
-  utilityId: "state-discom-onprem"
+  cellId: "state-discom-onprem"
+  tenancyMode: "dedicated"
   env: "prod"
   imageRegistry: "harbor.utility.local/integrena"
   airgapMirrorRegistry: "harbor.utility.local/integrena"

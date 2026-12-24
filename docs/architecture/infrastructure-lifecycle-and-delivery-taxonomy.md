@@ -1,7 +1,7 @@
 # Infrastructure Lifecycle, Sizing Profiles, Delivery Taxonomy & Zero-Log-Scrolling SRE
 
 > **Status:** Canonical Architectural Blueprint (Version 0 Standard)  
-> **Scope:** Governs all Single-Tenant Utility Cells across Cloud BYOC (`AWS` / `Azure` / `GCP` / `OCI`) and On-Premises / Air-Gapped (`RKE2` / `OpenShift`)  
+> **Scope:** Governs all Integrena Cells — both **Dedicated Single-Tenant Cells** (`tenancy_mode = "dedicated"`) and **Multi-Tenant Shared Tenant-Pool Cells** (`tenancy_mode = "multi_tenant"`) — across Cloud BYOC (`AWS` / `Azure` / `GCP` / `OCI`) and On-Premises / Air-Gapped (`RKE2` / `OpenShift`)  
 > **Companion Docs:**  
 > - [Cloud-Agnostic & On-Premises Deployment](./cloud-agnostic-and-onprem-deployment.md)  
 > - [Utility Cell Security & Isolation](./utility-cell-security-and-isolation.md)  
@@ -23,7 +23,7 @@ Every infrastructure component in Integrena must respect regulated utility bound
 
 ## 2. The 6-Layer Lifecycle Architecture (Separated by Change Frequency & Blast Radius)
 
-Never manage networking, stateful databases, cluster operators, sizing profiles, and daily application releases inside one monolithic state or one Helm chart. Every Single-Tenant Utility Cell is decomposed into **6 isolated lifecycle layers**:
+Never manage networking, stateful databases, cluster operators, sizing profiles, and daily application releases inside one monolithic state or one Helm chart. Every Integrena Cell (identified by `cell_id` + `tenancy_mode`: `dedicated` for regulated sovereign customers or `multi_tenant` for shared tenant-pool cells, with sibling multi-app charts under `charts/<app>/`) is decomposed into **6 isolated lifecycle layers**:
 
 ```mermaid
 flowchart TD
@@ -80,7 +80,7 @@ flowchart TD
 
 ### Layer 5 — Application & Solution Delivery (Namespace-Scoped, 100% Standard K8s)
 - **Purpose:** Frequent, low-blast-radius rollout of Integrena platform services, SaaS apps, and customer-specific workflows (`daily` / `weekly`).
-- **Workloads Owned:** `integrena-api`, `integrena-runtime` workers (`stream`, `critical`, `default`, `batch`, `egress.*`), `integrena-web`, `apps/nova`, `utility-<customer>` workflow images, and the automated Alembic PreSync migration job (`python -m runtime.migrate upgrade heads`).
+- **Workloads Owned:** `integrena-api`, `integrena-runtime` workers (`stream`, `critical`, `default`, `batch`, `egress.*`), `integrena-web`, `apps/nova`, `cell-<cell-id>` workflow images, and the automated Alembic PreSync migration job (`python -m runtime.migrate upgrade heads`).
 - **Rollout & Routing Standard:** Standard Kubernetes **`Deployment`** (`RollingUpdate`, `maxUnavailable: 0`, `maxSurge: 1`, strict `/readyz` probes, `PodDisruptionBudget`) + **Argo CD** instant Git revert + `dev → qa → uat → prod` rings. Routing uses **Kubernetes Gateway API (`HTTPRoute`)** as the default with a clean opt-in standard **`Ingress`** toggle for older utility clusters that have not yet enabled Gateway API CRDs.
 
 ### Layer 6 — Day-2 Operations, Offline Supply-Chain Governance, DR & FinOps
@@ -97,7 +97,7 @@ flowchart TD
 
 ### Non-Negotiable Rule: Zero Cross-Utility Control Planes
 Every utility runs inside its own isolated VPC, sovereign cloud, or air-gapped data center. **Integrena NEVER runs a central shared Rancher or Kubernetes control plane spanning multiple utility customers.**
-- **Cross-utility delivery model:** Pull-based GitOps and immutable, Cosign-signed artifacts (`integrena-api`, `integrena-runtime`, `charts/integrena-cell`, `airgap-bundle-*.tar.gz`). Each utility's own `utility-<customer>` repo pins approved SemVer versions, and **each utility's own internal Argo CD** promotes across *that utility's own* `dev → qa → uat → prod` rings.
+- **Cross-cell delivery model:** Pull-based GitOps and immutable, Cosign-signed artifacts (`integrena-api`, `integrena-runtime`, `charts/integrena-cell`, `airgap-bundle-*.tar.gz`). Each cell's own `cell-<cell-id>` repo pins approved SemVer versions, and **each cell's own internal Argo CD** promotes across *that cell's own* `dev → qa → uat → prod` rings.
 
 ### Per-Utility Cluster Provisioning Standard
 
@@ -153,4 +153,4 @@ Every utility runs inside its own isolated VPC, sovereign cloud, or air-gapped d
 | **Enterprise SIEM / APM Integration** | Add or swap one **OTel Collector** exporter in L3 (Splunk, Datadog, Dynatrace, Grafana Enterprise). |
 | **Transparent Cluster-Wide mTLS / Service Mesh** | Enable **Cilium WireGuard** or **Istio Ambient** at L1/L3 without sidecar rewrites. |
 | **Active-Passive / Multi-Region DR (`T4 Mega`)** | Extend L1/L2 Terragrunt with cross-region PG replication, S3 replication, and DNS failover. |
-| **Additional SaaS Apps (`apps/nova`, etc.)** | Deploy as sibling Argo CD Applications onto the same L1–L3 utility cell foundation. |
+| **Additional SaaS Apps (`apps/nova`, etc.) & Multi-Tenant Pools** | Deploy sibling Helm charts (`charts/<app>/`) as Argo CD Applications onto the same L1–L3 cell foundation, and set `tenancy_mode = "multi_tenant"` with multi-host Gateway API `HTTPRoute` rules for shared tenant-pool cells. |

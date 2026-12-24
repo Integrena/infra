@@ -1,6 +1,7 @@
 # CI validation fixture: Production Utility Cell (KEDA + Digest Pinning + Observability + Ingress)
 global:
-  utilityId: "acme-power"
+  cellId: "acme-power"
+  tenancyMode: "dedicated"
   env: "prod"
   imageRegistry: "ghcr.io/integrena"
 

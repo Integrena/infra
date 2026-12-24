@@ -1,6 +1,8 @@
 output "cell_endpoints" {
   description = "Standardized cloud-agnostic endpoint contract consumed by charts/integrena-cell."
   value = {
+    cell_id                 = var.cell_id
+    tenancy_mode            = var.tenancy_mode
     cluster_name            = var.cluster_name
     postgres_host           = "integrena-pg-rw.${var.platform_namespace}.svc.cluster.local"
     postgres_port           = 5432
@@ -17,7 +19,7 @@ output "secret_store_config" {
   value = {
     provider         = "openbao"
     server_url       = "https://openbao.${var.platform_namespace}.svc.cluster.local:8200"
-    secret_store_ref = "utility-secret-store"
+    secret_store_ref = "cell-secret-store"
   }
 }
 

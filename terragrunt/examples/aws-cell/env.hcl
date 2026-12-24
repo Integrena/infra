@@ -1,8 +1,10 @@
-# Example single-tenant utility environment metadata consumed by terragrunt/root.hcl
+# Example cell environment metadata consumed by terragrunt/root.hcl
+# Set tenancy_mode = "multi_tenant" for shared tenant-pool cells.
 locals {
-  utility_id = "acme-power"
-  env        = "prod"
-  tier       = "t2-mid"
-  cloud      = "aws"
-  region     = "us-east-1"
+  cell_id      = "acme-power"
+  tenancy_mode = "dedicated"
+  env          = "prod"
+  tier         = "t2-mid"
+  cloud        = "aws"
+  region       = "us-east-1"
 }

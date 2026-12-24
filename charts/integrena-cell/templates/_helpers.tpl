@@ -1,5 +1,5 @@
 {{/*
-Standardized labels for every Integrena Utility Cell resource.
+Standardized labels for every Integrena Cell resource.
 */}}
 {{- define "integrena-cell.labels" -}}
 helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" }}
@@ -7,7 +7,8 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 app.kubernetes.io/part-of: integrena-cell
 app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
 app.kubernetes.io/instance: {{ .Release.Name }}
-integrena.io/utility-id: {{ .Values.global.utilityId | quote }}
+integrena.io/cell-id: {{ .Values.global.cellId | quote }}
+integrena.io/tenancy-mode: {{ .Values.global.tenancyMode | quote }}
 integrena.io/env: {{ .Values.global.env | quote }}
 {{- with .Values.global.commonLabels }}
 {{ toYaml . }}
@@ -69,7 +70,13 @@ Shared CellSettings environment variables matching integrena CellSettings.from_e
 */}}
 {{- define "integrena-cell.commonEnv" -}}
 - name: INTEGRENA_INSTANCE_ID
-  value: {{ .Values.global.utilityId | quote }}
+  value: {{ .Values.global.cellId | quote }}
+- name: INTEGRENA_TENANCY_MODE
+  value: {{ .Values.global.tenancyMode | quote }}
+{{- if eq .Values.global.tenancyMode "multi_tenant" }}
+- name: INTEGRENA_MT_APP_SLUG
+  value: {{ .Values.global.mtAppSlug | default "platform" | quote }}
+{{- end }}
 - name: INTEGRENA_ENV
   value: {{ .Values.global.env | quote }}
 - name: INTEGRENA_CELL_ORG_UNIT_ID
@@ -121,6 +128,13 @@ Shared CellSettings environment variables matching integrena CellSettings.from_e
     secretKeyRef:
       name: {{ .Values.externalSecrets.databaseSecretName | quote }}
       key: database_url
+{{- if eq .Values.global.tenancyMode "multi_tenant" }}
+- name: INTEGRENA_CONTROL_PLANE_DATABASE_URL
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Values.externalSecrets.controlPlaneDatabaseSecretName | quote }}
+      key: control_plane_database_url
+{{- end }}
 {{- end -}}
 
 {{/*

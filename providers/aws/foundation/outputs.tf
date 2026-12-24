@@ -1,6 +1,8 @@
 output "foundation_context" {
   description = "L1 Foundation outputs consumed declaratively by L2 providers/aws/data via Terragrunt dependency."
   value = {
+    cell_id                        = var.cell_id
+    tenancy_mode                   = var.tenancy_mode
     vpc_id                         = aws_vpc.cell.id
     private_data_subnet_ids        = aws_subnet.private_data[*].id
     kms_key_arn                    = aws_kms_key.cell.arn
@@ -18,7 +20,7 @@ output "secret_store_config" {
     region           = var.aws_region
     kms_key_arn      = aws_kms_key.cell.arn
     eso_role_arn     = aws_iam_role.eso.arn
-    secret_store_ref = "utility-secret-store"
+    secret_store_ref = "cell-secret-store"
   }
 }
 

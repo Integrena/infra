@@ -58,7 +58,7 @@ spec:
           env:
             {{- include "integrena-cell.commonEnv" . | nindent 12 }}
             - name: OTEL_SERVICE_NAME
-              value: "{{ .Values.global.utilityId }}-stream-worker"
+              value: "{{ .Values.global.cellId }}-stream-worker"
             {{- with .Values.workers.stream.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}

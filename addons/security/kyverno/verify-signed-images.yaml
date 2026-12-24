@@ -4,8 +4,8 @@
 #
 # Deployment Note:
 #   Defaults to 'Audit' in the shared infra reference template so syncing without a pinned key
-#   cannot break cluster admission. Each utility overlays its pinned cosign.pub in
-#   utility-<customer>/deploy/addons/security/kyverno/ and patches validationFailureAction to 'Enforce'.
+#   cannot break cluster admission. Each cell overlays its pinned cosign.pub in
+#   cell-<cell-id>/deploy/addons/security/kyverno/ and patches validationFailureAction to 'Enforce'.
 apiVersion: kyverno.io/v1
 kind: ClusterPolicy
 metadata:
@@ -45,7 +45,7 @@ spec:
             - count: 1
               entries:
                 - keys:
-                    # Overlay with the released Integrena KMS Cosign public key (cosign.pub) in utility-<customer>.
+                    # Overlay with the released Integrena KMS Cosign public key (cosign.pub) in cell-<cell-id>.
                     publicKeys: |-
                       -----BEGIN PUBLIC KEY-----
                       REPLACE_WITH_PINNED_INTEGRENA_COSIGN_PUBLIC_KEY

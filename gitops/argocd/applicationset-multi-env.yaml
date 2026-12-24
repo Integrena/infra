@@ -41,7 +41,7 @@ spec:
             valueFiles:
               - $values/deploy/helm/values-base.yaml
               - "$values/deploy/helm/values-{{.env}}.yaml"
-        - repoURL: https://github.com/Integrena/utility-reference-sandbox.git
+        - repoURL: https://github.com/Integrena/cell-reference-sandbox.git
           targetRevision: "{{.gitRevision}}"
           ref: values
       destination:

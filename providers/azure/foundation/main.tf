@@ -1,12 +1,13 @@
 locals {
-  name_prefix = "integrena-${var.utility_id}-${var.env}"
-  kv_name     = substr(replace("kv-${var.utility_id}-${var.env}", "_", "-"), 0, 24)
+  name_prefix = "integrena-${var.cell_id}-${var.env}"
+  kv_name     = substr(replace("kv-${var.cell_id}-${var.env}", "_", "-"), 0, 24)
   common_tags = merge(
     {
-      "integrena_utility_id" = var.utility_id
-      "integrena_env"        = var.env
-      "managed_by"           = "opentofu"
-      "integrena_layer"      = "L1-foundation"
+      "integrena_cell_id"      = var.cell_id
+      "integrena_tenancy_mode" = var.tenancy_mode
+      "integrena_env"          = var.env
+      "managed_by"             = "opentofu"
+      "integrena_layer"        = "L1-foundation"
     },
     var.tags
   )

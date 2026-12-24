@@ -1,7 +1,8 @@
 locals {
   use_mirror = length(trimspace(var.helm_registry_mirror)) > 0
   ns_labels = {
-    "integrena.io/utility-id"            = var.utility_id
+    "integrena.io/cell-id"               = var.cell_id
+    "integrena.io/tenancy-mode"          = var.tenancy_mode
     "integrena.io/env"                   = var.env
     "integrena.io/managed-by"            = "opentofu"
     "pod-security.kubernetes.io/enforce" = "restricted"

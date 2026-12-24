@@ -16,7 +16,8 @@ tests:
             labels:
               severity: critical
               bulkhead: "stream"
-              utility_id: "reference-sandbox"
+              cell_id: "reference-sandbox"
+              tenancy_mode: "dedicated"
             annotations:
               summary: "Integrena stream worker pool below minAvailable replicas"
               description: "Available stream worker pods dropped below 1 for reference-sandbox."
@@ -29,7 +30,8 @@ tests:
             labels:
               severity: critical
               bulkhead: "batch"
-              utility_id: "reference-sandbox"
+              cell_id: "reference-sandbox"
+              tenancy_mode: "dedicated"
             annotations:
               summary: "Integrena batch worker pool below minAvailable replicas"
               description: "Available batch worker pods dropped below 1 for reference-sandbox."
@@ -60,7 +62,28 @@ tests:
               severity: critical
               bulkhead: "egress"
               egress_slug: "itron"
-              utility_id: "reference-sandbox"
+              cell_id: "reference-sandbox"
+              tenancy_mode: "dedicated"
             annotations:
               summary: "Integrena egress worker 'itron' below minAvailable replicas"
               description: "Available egress worker pods for 'itron' dropped below 1 for reference-sandbox."
+
+  - it: appends open-closed domain customRules without hardcoding vertical alerts in chart
+    template: observability.yaml
+    set:
+      observability.prometheusRules.enabled: true
+      observability.prometheusRules.customRules:
+        - alert: EnergyOutageSlaBreach
+          expr: "energy_outage_p99_seconds > 5"
+          for: "2m"
+          labels:
+            severity: "critical"
+    asserts:
+      - contains:
+          path: spec.groups[0].rules
+          content:
+            alert: EnergyOutageSlaBreach
+            expr: "energy_outage_p99_seconds > 5"
+            for: "2m"
+            labels:
+              severity: "critical"

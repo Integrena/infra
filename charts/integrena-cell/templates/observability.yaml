@@ -34,30 +34,13 @@ spec:
   groups:
     - name: integrena.cell.sla
       rules:
-        - alert: IntegrenaStormOutageSlaBreach
-          expr: histogram_quantile(0.99, sum(rate(integrena_storm_outage_e2e_seconds_bucket{utility_id="{{ .Values.global.utilityId }}"}[5m])) by (le)) > {{ .Values.observability.prometheusRules.stormLatencySlaSeconds }}
-          for: 2m
-          labels:
-            severity: critical
-            utility_id: {{ .Values.global.utilityId | quote }}
-          annotations:
-            summary: "Storm outage E2E P99 latency exceeded {{ .Values.observability.prometheusRules.stormLatencySlaSeconds }}s SLA"
-            description: "Storm outage pipeline for utility {{ .Values.global.utilityId }} is breaching its real-time OMS SLA."
-        - alert: IntegrenaAmiHighQuarantineRatio
-          expr: (sum(rate(integrena_ami_quarantined_rows_total{utility_id="{{ .Values.global.utilityId }}"}[15m])) / clamp_min(sum(rate(integrena_ami_raw_rows_total{utility_id="{{ .Values.global.utilityId }}"}[15m])), 1)) > {{ .Values.observability.prometheusRules.quarantineRatioThreshold }}
-          for: 10m
-          labels:
-            severity: warning
-            utility_id: {{ .Values.global.utilityId | quote }}
-          annotations:
-            summary: "AMI quarantine ratio exceeded {{ .Values.observability.prometheusRules.quarantineRatioThreshold }}"
-            description: "Elevated AMI VEE quarantine rate detected for utility {{ .Values.global.utilityId }}."
         - alert: IntegrenaApiReadinessDegraded
           expr: kube_deployment_status_replicas_available{deployment="{{ .Release.Name }}-api"} < {{ .Values.api.minAvailable }}
           for: 2m
           labels:
             severity: critical
-            utility_id: {{ .Values.global.utilityId | quote }}
+            cell_id: {{ .Values.global.cellId | quote }}
+            tenancy_mode: {{ .Values.global.tenancyMode | quote }}
           annotations:
             summary: "Integrena Operations API below minAvailable replicas"
             description: "Available API pods dropped below {{ .Values.api.minAvailable }} (check /readyz for Local PDP or PostgreSQL connectivity)."
@@ -75,10 +58,11 @@ spec:
           labels:
             severity: critical
             bulkhead: {{ .name | quote }}
-            utility_id: {{ $.Values.global.utilityId | quote }}
+            cell_id: {{ $.Values.global.cellId | quote }}
+            tenancy_mode: {{ $.Values.global.tenancyMode | quote }}
           annotations:
             summary: "Integrena {{ .name }} worker pool below minAvailable replicas"
-            description: "Available {{ .name }} worker pods dropped below {{ .cfg.minAvailable }} for {{ $.Values.global.utilityId }}."
+            description: "Available {{ .name }} worker pods dropped below {{ .cfg.minAvailable }} for {{ $.Values.global.cellId }}."
         {{- end }}
         {{- end }}
         {{- range .Values.workers.egress }}
@@ -90,10 +74,14 @@ spec:
             severity: critical
             bulkhead: "egress"
             egress_slug: {{ .slug | quote }}
-            utility_id: {{ $.Values.global.utilityId | quote }}
+            cell_id: {{ $.Values.global.cellId | quote }}
+            tenancy_mode: {{ $.Values.global.tenancyMode | quote }}
           annotations:
             summary: "Integrena egress worker '{{ .slug }}' below minAvailable replicas"
-            description: "Available egress worker pods for '{{ .slug }}' dropped below {{ .minAvailable }} for {{ $.Values.global.utilityId }}."
+            description: "Available egress worker pods for '{{ .slug }}' dropped below {{ .minAvailable }} for {{ $.Values.global.cellId }}."
         {{- end }}
+        {{- end }}
+        {{- with .Values.observability.prometheusRules.customRules }}
+        {{- toYaml . | nindent 8 }}
         {{- end }}
 {{- end }}

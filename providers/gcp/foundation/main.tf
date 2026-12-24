@@ -1,11 +1,12 @@
 locals {
-  name_prefix = "integrena-${var.utility_id}-${var.env}"
+  name_prefix = "integrena-${var.cell_id}-${var.env}"
   common_labels = merge(
     {
-      integrena_utility_id = var.utility_id
-      integrena_env        = var.env
-      managed_by           = "opentofu"
-      integrena_layer      = "l1_foundation"
+      integrena_cell_id      = var.cell_id
+      integrena_tenancy_mode = var.tenancy_mode
+      integrena_env          = var.env
+      managed_by             = "opentofu"
+      integrena_layer        = "l1_foundation"
     },
     var.labels
   )
@@ -161,7 +162,7 @@ resource "google_container_node_pool" "workloads" {
 }
 
 resource "google_service_account" "eso" {
-  account_id   = trim(substr(replace("ig-${var.utility_id}-${var.env}-eso", "_", "-"), 0, 28), "-")
+  account_id   = trim(substr(replace("ig-${var.cell_id}-${var.env}-eso", "_", "-"), 0, 28), "-")
   display_name = "ESO Secret Manager reader for ${local.name_prefix}"
   project      = var.project_id
 }

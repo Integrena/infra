@@ -43,7 +43,7 @@ spec:
             - name: INTEGRENA_WORKER_TIER
               value: "critical"
             - name: OTEL_SERVICE_NAME
-              value: "{{ .Values.global.utilityId }}-critical-worker"
+              value: "{{ .Values.global.cellId }}-critical-worker"
             {{- with .Values.workers.critical.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}

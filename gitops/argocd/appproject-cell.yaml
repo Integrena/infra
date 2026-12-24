@@ -6,11 +6,11 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
-  description: "Single-Tenant Utility Cell GitOps Project (strictly scoped to local cluster)"
+  description: "Integrena Cell GitOps Project (dedicated or multi-tenant; strictly scoped to local cluster)"
   sourceRepos:
     - "ghcr.io/integrena/charts"
     - "https://github.com/Integrena/infra.git"
-    - "https://github.com/Integrena/utility-*.git"
+    - "https://github.com/Integrena/cell-*.git"
   destinations:
     - namespace: "integrena-*"
       server: "https://kubernetes.default.svc"
@@ -26,7 +26,7 @@ spec:
     warn: true
   roles:
     - name: integrena-ops
-      description: "Integrena Infra Engineers operating this utility cell via Argo CD UI"
+      description: "Integrena Infra Engineers operating this cell via Argo CD UI"
       policies:
         - p, proj:integrena-cell:integrena-ops, applications, get, integrena-cell/*, allow
         - p, proj:integrena-cell:integrena-ops, applications, sync, integrena-cell/*, allow
@@ -35,9 +35,9 @@ spec:
         - p, proj:integrena-cell:integrena-ops, logs, get, integrena-cell/*, allow
       groups:
         - infra-ops
-    - name: utility-readonly
+    - name: cell-readonly
       description: "Read-only audit visibility for customer InfoSec team"
       policies:
-        - p, proj:integrena-cell:utility-readonly, applications, get, integrena-cell/*, allow
+        - p, proj:integrena-cell:cell-readonly, applications, get, integrena-cell/*, allow
       groups:
-        - utility-auditors
+        - cell-auditors

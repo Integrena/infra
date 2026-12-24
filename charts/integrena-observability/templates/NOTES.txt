@@ -1,9 +1,10 @@
 Integrena Enterprise Observability Stack deployed!
 
-  Release:     {{ .Release.Name }}
-  Namespace:   {{ .Release.Namespace }}
-  Utility ID:  {{ .Values.global.utilityId }}
-  Environment: {{ .Values.global.env }}
+  Release:      {{ .Release.Name }}
+  Namespace:    {{ .Release.Namespace }}
+  Cell ID:      {{ .Values.global.cellId }}
+  Tenancy Mode: {{ .Values.global.tenancyMode }}
+  Environment:  {{ .Values.global.env }}
 
 Active Components:
   - OpenObserve:           {{ .Values.openobserve.enabled }} (mode: {{ .Values.openobserve.mode }})

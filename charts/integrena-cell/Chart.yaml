@@ -1,15 +1,15 @@
 apiVersion: v2
 name: integrena-cell
-description: Cloud-agnostic Single-Tenant Utility Cell Helm Chart for Integrena (AWS EKS, Azure AKS, GCP GKE, OpenShift, Rancher RKE2, Air-Gapped K8s)
+description: Cloud-agnostic Cell Helm Chart for Integrena (Dedicated & Multi-Tenant; AWS EKS, Azure AKS, GCP GKE, OCI OKE, OpenShift, Rancher RKE2, Air-Gapped K8s)
 type: application
 version: 0.3.0
 appVersion: "0.2.0"
 kubeVersion: ">=1.28.0-0"
 home: https://github.com/Integrena/infra
 keywords:
-  - energy
-  - utility
-  - ami
+  - integrena
+  - cell
+  - multi-tenant
   - temporal
   - kafka
   - iceberg
