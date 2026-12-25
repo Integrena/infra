@@ -129,7 +129,7 @@ def _inspect_container_status(
             exit_code = raw_code
 
     is_unhealthy = (
-        not ready
+        (phase != PHASE_SUCCEEDED and not ready)
         or restarts > 0
         or waiting_reason in UNHEALTHY_WAITING_REASONS
         or terminated_reason in UNHEALTHY_TERMINATED_REASONS
