@@ -193,3 +193,59 @@ def test_diag_bundle_cli_exits_2_when_cluster_unreachable(tmp_path: Path) -> Non
     parsed = json.loads(out_file.read_text(encoding="utf-8"))
     assert parsed["summary"]["collectionErrors"] > 0
     assert any(f["category"] == "collection-error" for f in parsed["findings"])
+
+
+def test_collect_diagnostic_bundle_ignores_clean_succeeded_job_pods_but_flags_retried_oom() -> None:
+    def _job_runner(args: Sequence[str], _timeout: int) -> CommandResult:
+        cmd = " ".join(args)
+        if "get pods -n integrena-cell" in cmd:
+            return CommandResult(
+                0,
+                json.dumps(
+                    {
+                        "items": [
+                            {
+                                "metadata": {"name": "cell-db-migrator-9-ok"},
+                                "status": {
+                                    "phase": "Succeeded",
+                                    "containerStatuses": [
+                                        {
+                                            "name": "migrator",
+                                            "ready": False,
+                                            "restartCount": 0,
+                                            "state": {"terminated": {"reason": "Completed", "exitCode": 0}},
+                                        }
+                                    ],
+                                },
+                            },
+                            {
+                                "metadata": {"name": "cell-db-maintenance-retried"},
+                                "status": {
+                                    "phase": "Succeeded",
+                                    "containerStatuses": [
+                                        {
+                                            "name": "db-maintenance",
+                                            "ready": False,
+                                            "restartCount": 1,
+                                            "state": {"terminated": {"reason": "Completed", "exitCode": 0}},
+                                            "lastState": {"terminated": {"reason": "OOMKilled", "exitCode": 137}},
+                                        }
+                                    ],
+                                },
+                            },
+                        ]
+                    }
+                ),
+                "",
+            )
+        return CommandResult(0, json.dumps({"items": []}), "")
+
+    bundle = collect_diagnostic_bundle(["integrena-cell"], runner=_job_runner, clock=_fixed_clock)
+    summary = bundle["summary"]
+    assert isinstance(summary, dict)
+    assert summary["totalFindings"] == 1
+    assert summary["criticalFindings"] == 1
+    findings = bundle["findings"]
+    assert isinstance(findings, list)
+    assert findings[0]["resource"] == "pod/integrena-cell/cell-db-maintenance-retried:db-maintenance"
+    assert findings[0]["category"] == "oomkilled"
