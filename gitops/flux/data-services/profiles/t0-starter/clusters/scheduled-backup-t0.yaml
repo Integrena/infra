@@ -1,0 +1,15 @@
+# Daily base backup for T0 single-node PostgreSQL 16 (paired with continuous Barman WAL archiving).
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: integrena-pg-daily
+  namespace: integrena-platform
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+    integrena.io/lifecycle-layer: L2-data-services
+spec:
+  schedule: "0 0 3 * * *"
+  backupOwnerReference: self
+  cluster:
+    name: integrena-pg
+  method: barmanObjectStore

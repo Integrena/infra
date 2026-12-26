@@ -128,3 +128,30 @@ tests:
     asserts:
       - hasDocuments:
           count: 10
+
+  - it: omits disabled worker NetworkPolicies and grants objectStore/Polaris/critical egress in T0 tier=all mode
+    template: network-policy-bulkhead.yaml
+    values:
+      - ../profiles/t0-starter.yaml
+    asserts:
+      - hasDocuments:
+          count: 8
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-bulkhead-default
+        documentIndex: 5
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - ipBlock:
+                  cidr: 10.0.0.0/8
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: integrena-platform
+            ports:
+              - protocol: TCP
+                port: 443
+              - protocol: TCP
+                port: 9000
+        documentIndex: 5

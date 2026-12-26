@@ -1,0 +1,36 @@
+# T0 Starter CloudNativePG override: 1-node PostgreSQL 16 + continuous Barman S3 WAL archiving
+# Guarantees RPO < 5 min and RTO 5-15 min without paying for 3x HA database replicas.
+# Override destinationPath & endpointURL per customer cell overlay.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: integrena-pg
+  namespace: integrena-platform
+spec:
+  instances: 1
+  storage:
+    size: 50Gi
+  resources:
+    requests:
+      cpu: "500m"
+      memory: 1Gi
+    limits:
+      cpu: "2"
+      memory: 4Gi
+  backup:
+    retentionPolicy: "30d"
+    barmanObjectStore:
+      destinationPath: s3://integrena-t0-pg-backups/integrena-pg
+      endpointURL: https://s3.utility.internal
+      s3Credentials:
+        accessKeyId:
+          name: integrena-pg-backup-s3
+          key: access_key
+        secretAccessKey:
+          name: integrena-pg-backup-s3
+          key: secret_key
+      wal:
+        compression: gzip
+        maxParallel: 2
+      data:
+        compression: gzip

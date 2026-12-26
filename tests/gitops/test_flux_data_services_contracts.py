@@ -63,3 +63,48 @@ def test_flux_data_services_kafka_minio_openbao_crs_match_contracts() -> None:
     css_raw = (clusters_dir / "openbao" / "cluster-secret-store.yaml").read_text(encoding="utf-8")
     assert "name: cell-secret-store" in css_raw
     assert "namespace: external-secrets" in css_raw
+
+
+def test_flux_t0_starter_operators_omit_kafka_minio() -> None:
+    t0_ops = FLUX_DIR / "data-services" / "profiles" / "t0-starter" / "operators" / "kustomization.yaml"
+    ops_raw = t0_ops.read_text(encoding="utf-8")
+    ops_doc = _load_yaml_docs(t0_ops)[0]
+    assert ops_doc["resources"] == ["../../../operators"]
+    for deleted_name in (
+        "strimzi-kafka-operator",
+        "data-strimzi-chart",
+        "minio-operator",
+        "data-minio-operator-chart",
+    ):
+        assert deleted_name in ops_raw
+    assert ops_raw.count("$patch: delete") == 4
+
+
+def test_flux_t0_starter_clusters_enforce_single_node_barman_pitr() -> None:
+    t0_clusters = FLUX_DIR / "data-services" / "profiles" / "t0-starter" / "clusters"
+    clusters_raw = (t0_clusters / "kustomization.yaml").read_text(encoding="utf-8")
+    clusters_doc = _load_yaml_docs(t0_clusters / "kustomization.yaml")[0]
+    assert clusters_doc["resources"] == [
+        "../../../clusters/openbao",
+        "../../../clusters/postgres",
+        "backup-external-secret-t0.yaml",
+        "scheduled-backup-t0.yaml",
+    ]
+    assert "integrena-pg-pooler-rw" in clusters_raw
+    assert "$patch: delete" in clusters_raw
+
+    patch_raw = (t0_clusters / "postgres-t0-patch.yaml").read_text(encoding="utf-8")
+    assert "amazonaws.com" not in patch_raw
+    patch_doc = _load_yaml_docs(t0_clusters / "postgres-t0-patch.yaml")[0]
+    assert patch_doc["spec"]["instances"] == 1
+    assert "barmanObjectStore" in patch_doc["spec"]["backup"]
+
+    eso_doc = _load_yaml_docs(t0_clusters / "backup-external-secret-t0.yaml")[0]
+    assert eso_doc["kind"] == "ExternalSecret"
+    assert eso_doc["metadata"]["name"] == "integrena-pg-backup-s3"
+    assert eso_doc["spec"]["secretStoreRef"]["name"] == "cell-secret-store"
+
+    backup_doc = _load_yaml_docs(t0_clusters / "scheduled-backup-t0.yaml")[0]
+    assert backup_doc["kind"] == "ScheduledBackup"
+    assert backup_doc["spec"]["cluster"]["name"] == "integrena-pg"
+    assert backup_doc["spec"]["method"] == "barmanObjectStore"

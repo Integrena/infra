@@ -17,6 +17,31 @@ def test_helm_values_profiles_conform_to_strict_json_schema(profile_name: str) -
     jsonschema.validate(instance=deep_merge(base, override), schema=schema)
 
 
+def test_t0_starter_profile_conforms_to_schema_contracts() -> None:
+    schema = load_schema()
+    base = load_base_values()
+    override: object = yaml.safe_load((PROFILES_DIR / "t0-starter.yaml").read_text(encoding="utf-8"))
+    assert isinstance(override, dict)
+    merged = deep_merge(base, override)
+    jsonschema.validate(instance=merged, schema=schema)
+    assert merged["global"]["tenancyMode"] == "dedicated"
+    assert merged["endpoints"]["kafkaBootstrapServers"] == ""
+    assert merged["gateway"]["enabled"] is True
+    assert merged["ingress"]["enabled"] is False
+    assert merged["api"]["replicaCount"] == 1
+    assert merged["api"]["minAvailable"] == 0
+    assert merged["web"]["replicaCount"] == 1
+    assert merged["web"]["minAvailable"] == 0
+    assert merged["workers"]["stream"]["enabled"] is False
+    assert merged["workers"]["critical"]["enabled"] is False
+    assert merged["workers"]["batch"]["enabled"] is False
+    assert merged["workers"]["egress"] == []
+    assert merged["workers"]["default"]["enabled"] is True
+    assert merged["workers"]["default"]["tier"] == "all"
+    assert merged["workers"]["default"]["replicaCount"] == 1
+    assert merged["workers"]["default"]["minAvailable"] == 0
+
+
 @pytest.mark.parametrize("tier_file", ["t1-small.yaml", "t2-mid.yaml", "t3-large.yaml", "t4-mega.yaml"])
 def test_tshirt_sizing_profiles_conform_to_schema_pdb_bounds(tier_file: str) -> None:
     schema = load_schema()
@@ -72,6 +97,7 @@ def test_helm_schema_requires_gateway_parent_refs_when_enabled() -> None:
         ({"database": {"pool": {"statementCacheSize": -1}}},),
         ({"database": {"maintenance": {"concurrencyPolicy": "InvalidPolicy"}}},),
         ({"database": {"maintenance": {"schedule": "every day"}}},),
+        ({"workers": {"default": {"tier": "invalid-tier"}}},),
     ],
     ids=[
         "root-user",
@@ -86,6 +112,7 @@ def test_helm_schema_requires_gateway_parent_refs_when_enabled() -> None:
         "negative-statement-cache-size",
         "invalid-cronjob-concurrency-policy",
         "invalid-cronjob-schedule",
+        "invalid-default-worker-tier",
     ],
 )
 def test_helm_schema_rejects_insecure_override(override: dict[str, object]) -> None:

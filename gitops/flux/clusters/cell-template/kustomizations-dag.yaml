@@ -4,6 +4,8 @@
 #
 # Deployment Mode Toggle:
 #   - Pure-K8s (AWS/GCP/Azure/OCI Pure-K8s & Private DC): keep cell-data-operators & cell-data-clusters active
+#   - T0 Starter (<100K meters, batch-only, zero Kafka): point cell-data-operators & cell-data-clusters at
+#     ./gitops/flux/data-services/profiles/t0-starter/{operators,clusters}
 #   - Cloud Managed (AWS/GCP/Azure/OCI Managed RDS/MSK/S3): omit cell-data-operators & cell-data-clusters
 #   - Hybrid (e.g., Cloud RDS/S3 + in-cluster Strimzi Kafka): point cell-data-clusters at individual switches
 apiVersion: source.toolkit.fluxcd.io/v1beta2

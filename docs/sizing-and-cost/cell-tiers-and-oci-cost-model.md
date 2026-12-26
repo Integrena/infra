@@ -38,7 +38,7 @@ flowchart LR
   end
 
   subgraph Cell["Single-Tenant Utility Cell Sizing"]
-    Tier["Utility Tier<br/>(T1 Small / T2 Mid / T3 Large / T4 Mega)"]
+    Tier["Utility Tier<br/>(T0 Starter / T1 Small / T2 Mid / T3 Large / T4 Mega)"]
     Infra["Cloud Footprint<br/>(OKE + HA PG16 + Iceberg WORM + Streaming)"]
     Pools["Fixed Worker Bulkheads<br/>(stream / critical / default / batch / egress)"]
   end
@@ -52,12 +52,15 @@ flowchart LR
 
 ## 3. Utility Tier Matrix & Monthly OCI Cost Bands
 
-| Tier | Typical Utility Profile | Integration Profile | Compliance / DR Posture | Est. Monthly OCI Spend (USD List) | Est. Annual OCI Spend |
-| :--- | :--- | :--- | :--- | :---: | :---: |
-| **T1 — Small** *(Municipal / Co-op)* | `< 250K` meters, 15m/60m batch, no ClickHouse *(ref: 150K)* | 1–2 HES, 1 MDM/CIS | Single-region HA, Virtual Vault HSM, 3–7 yr WORM | **$800 – $1,300** | **$10K – $16K** |
-| **T2 — Mid-Size** *(Regional Utility)* | `250K – 2M` meters, 15m hybrid batch + outage stream *(ref: 1M)* | 2–3 HES, 1–2 ERP/OMS | Single-region HA, KEDA burst, Virtual Vault HSM, 7 yr WORM | **$1,700 – $2,600** | **$20K – $31K** |
-| **T3 — Large** *(Tier-1 IOU / State DISCOM)* | `2M – 15M` meters, 5m–15m, `<5s` storm SLA *(ref: 10M)* | 3–5+ HES, full MDM/CIS/ERP/OMS/GIS | Full HA + storm burst + ClickHouse, 7–10 yr tiered WORM | **$5,500 – $8,500** *(lean: $3.6K–$4.5K)* | **$66K – $102K** *(lean: $43K–$54K)* |
-| **T4 — Mega / Sovereign** *(Multi-OpCo / National)* | `15M+` meters or strict multi-region / sovereign mandate *(ref: 25M+)* | 5+ HES, complex legacy estate, per-vendor mTLS pools | Multi-cell or federated, Dedicated Private HSM, cross-region DR | **$12,000 – $18,500+** *(per primary cell)* | **$144K – $222K+** |
+| Tier | Typical Utility Profile | Integration Profile | Compliance / DR Posture | Est. Monthly Pure-K8s ARM64 / On-Prem | Est. Monthly OCI Managed (USD List) | Est. Monthly AWS Managed (USD List) |
+| :--- | :--- | :--- | :--- | :---: | :---: | :---: |
+| **T0 — Starter** *(Rural Co-op / Pilot / Dev)* | `< 100K` meters, 15m/60m batch only, **zero Kafka**, 1 consolidated worker *(ref: 50K)* | 1 HES, 1 MDM/CIS | Dedicated single-tenant, 1-node PG + Barman S3 WAL PITR (`RPO < 5m`, `RTO 5–15m`), 3–7 yr WORM | **$120 – $220** *(1 VM On-Prem: $0)* | **$350 – $550** *(Hybrid single-AZ DB)* | **$380 – $580** *(Hybrid single-AZ DB)* |
+| **T1 — Small** *(Municipal / Co-op HA)* | `100K – 250K` meters, 15m/60m batch + optional stream, no ClickHouse *(ref: 150K)* | 1–2 HES, 1 MDM/CIS | Single-region HA, Virtual Vault HSM, 3–7 yr WORM | **$280 – $500** *(3 VMs On-Prem: $0)* | **$885 – $1,040** | **$1,185 – $1,785** |
+| **T2 — Mid-Size** *(Regional Utility)* | `250K – 2M` meters, 15m hybrid batch + outage stream *(ref: 1M)* | 2–3 HES, 1–2 ERP/OMS | Single-region HA, KEDA burst, Virtual Vault HSM, 7 yr WORM | **$750 – $1,450** *(4–5 VMs On-Prem: $0)* | **$1,785 – $2,160** | **$3,160 – $4,215** |
+| **T3 — Large** *(Tier-1 IOU / State DISCOM)* | `2M – 15M` meters, 5m–15m, `<5s` storm SLA *(ref: 10M)* | 3–5+ HES, full MDM/CIS/ERP/OMS/GIS | Full HA + storm burst + ClickHouse, 7–10 yr tiered WORM | **$2,500 – $5,200** *(6–9 nodes On-Prem: $0)* | **$4,470 – $8,500** *(lean: $3.6K–$4.5K)* | **$8,125 – $11,875** |
+| **T4 — Mega / Sovereign** *(Multi-OpCo / National)* | `15M+` meters or strict multi-region / sovereign mandate *(ref: 25M+)* | 5+ HES, complex legacy estate, per-vendor mTLS pools | Multi-cell or federated, Dedicated Private HSM, cross-region DR | **$5,500 – $11,500** *(excl. HSM; On-Prem: $0)* | **$12,040 – $18,500+** *(per primary cell)* | **$19,565 – $28,015+** |
+
+> **Zero-Migration Upgrade Path (`T0 → T1 → T2`):** `T0 Starter` runs the **exact same container images, PostgreSQL 16 schema, Bronze/Silver Iceberg WORM buckets, Restricted PSS, Zero-Trust NetworkPolicies, and Flux CD v2 GitOps** as `T1–T4`. Growing a utility from `T0` to `T1` requires zero data migration — switch `profiles/t0-starter.yaml` → `profiles/t1-small.yaml`, increase CNPG `instances: 1 → 3`, and optionally enable the `kafka` Flux data-service switch.
 
 > **Note:** Air-gapped on-premises deployments replace cloud OpEx with customer-owned hardware/virtualization CapEx (OpenShift / RKE2 + CloudNativePG + Strimzi + MinIO + OpenBao) delivered via `infra/airgap-bundle/`.
 
@@ -136,13 +139,16 @@ Adding all optional regulatory/DR controls pushes a 10M-meter cell to **`$11,000
 
 ## 7. Mapping Tiers to Integrena Infra (`infra/charts/integrena-cell/`)
 
-| Setting | T1 Small | T2 Mid-Size | T3 Large (`10M`) | T4 Mega (`25M+`) |
-| :--- | :--- | :--- | :--- | :--- |
-| `workers.stream` (`minReplicas` / `maxReplicas`) | `1 / 4` (KEDA) | `2 / 12` (KEDA) | `4 / 30` (KEDA) | `6 / 60+` (KEDA) |
-| `workers.critical` (`minReplicas` / `maxReplicas`) | `1 / 3` | `2 / 8` | `4 / 20` | `6 / 40` |
-| `workers.default` (`replicaCount`) | `1–2` | `2` | `3–4` | `4–8` |
-| `workers.batch` (`replicaCount`) | `1–2` | `2–3` | `4–6` | `6–12` |
-| `workers.egress` | `0–2` vendor pools | `2–3` vendor pools | `3–5+` vendor pools | Per-vendor dedicated pools |
-| `optionalComponents.clickhouseHotSink.enabled` | `false` | Optional | `true` | `true` |
-| `optionalComponents.polarisIcebergCatalog.enabled` | Optional | `true` | `true` | `true` |
-| `worm_retention_days` (OpenTofu) | `1095–2555` (3–7 yr) | `2555` (7 yr) | `2555–3650` (7–10 yr) | `2555–3650` (7–10 yr) |
+| Setting | T0 Starter (`<100K`) | T1 Small (`100K–250K`) | T2 Mid-Size (`1M`) | T3 Large (`10M`) | T4 Mega (`25M+`) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Helm Profile** | `profiles/t0-starter.yaml` | `profiles/t1-small.yaml` | `profiles/t2-mid.yaml` | `profiles/t3-large.yaml` | `profiles/t4-mega.yaml` |
+| **Observability Profile** | `observability/profiles/t0-starter.yaml` (`single`, zero NATS) | `cluster` (2+ pods) | `cluster` (2+ pods) | `cluster` (3+ pods) | `cluster` (3+ pods) |
+| **Flux Data-Services** | `data-services/profiles/t0-starter/` (1-node PG + Barman S3 WAL, zero Kafka) | Full 4 switches (or Managed) | Full 4 switches (or Managed) | Full 4 switches + PgBouncer | Full 4 switches + PgBouncer |
+| `workers.stream` | **Disabled** (`kafkaBootstrapServers: ""`) | `1 / 4` (KEDA) | `2 / 12` (KEDA) | `4 / 30` (KEDA) | `6 / 60+` (KEDA) |
+| `workers.critical` | **Disabled** *(folded into `default`)* | `1 / 3` | `2 / 8` | `4 / 20` | `6 / 40` |
+| `workers.default` | **`1` (`tier: "all"`)** | `1–2` (`tier: "default"`) | `2` (`tier: "default"`) | `3–4` (`tier: "default"`) | `4–8` (`tier: "default"`) |
+| `workers.batch` | **Disabled** *(folded into `default`)* | `1–2` | `2–3` | `4–6` | `6–12` |
+| `workers.egress` | `[]` *(static egress inside `tier: "all"`)* | `0–2` vendor pools | `2–3` vendor pools | `3–5+` vendor pools | Per-vendor dedicated pools |
+| `optionalComponents.clickhouseHotSink.enabled` | `false` | `false` | Optional | `true` | `true` |
+| `optionalComponents.polarisIcebergCatalog.enabled` | `false` *(optional)* | Optional | `true` | `true` | `true` |
+| `worm_retention_days` (OpenTofu) | `1095–2555` (3–7 yr) | `1095–2555` (3–7 yr) | `2555` (7 yr) | `2555–3650` (7–10 yr) | `2555–3650` (7–10 yr) |

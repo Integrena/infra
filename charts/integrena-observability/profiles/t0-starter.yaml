@@ -1,0 +1,81 @@
+# T0 — Starter / Small-Utility Dedicated Observability Profile (< 100K meters · Pilot / Co-op / Single-Node)
+# Runs OpenObserve in single-pod S3-backed mode (zero NATS JetStream, zero meta-Postgres HA) at ~0.45 vCPU / 1.0 GiB.
+# Pair with charts/integrena-cell/profiles/t0-starter.yaml.
+global:
+  cellId: "t0-starter-cell"
+  tenancyMode: "dedicated"
+  env: "prod"
+  clusterName: "t0-starter-k8s"
+
+openobserve:
+  enabled: true
+  mode: "single"
+  replicaCount: 1
+  minAvailable: 0
+  retentionDays: 30
+  cacheSizeLimit: "512Mi"
+  s3:
+    endpoint: "https://s3.utility.internal"
+    bucket: "t0-starter-observability"
+    region: "us-east-1"
+    provider: "s3"
+    forcePathStyle: true
+  resources:
+    requests:
+      cpu: "200m"
+      memory: "512Mi"
+      ephemeral-storage: "512Mi"
+    limits:
+      cpu: "1000m"
+      memory: "1536Mi"
+      ephemeral-storage: "2Gi"
+
+otelCollector:
+  enabled: true
+  replicaCount: 1
+  minAvailable: 0
+  enableKubernetesMetrics: true
+  enableFluxMetrics: true
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "256Mi"
+      ephemeral-storage: "256Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+      ephemeral-storage: "512Mi"
+  nodeAgent:
+    enabled: true
+    enableHostPodLogs: false
+    kubeletInsecureSkipVerify: false
+    resources:
+      requests:
+        cpu: "50m"
+        memory: "128Mi"
+        ephemeral-storage: "128Mi"
+      limits:
+        cpu: "250m"
+        memory: "256Mi"
+        ephemeral-storage: "256Mi"
+
+kubeStateMetrics:
+  enabled: true
+  enableFluxCustomResourceMetrics: true
+
+oauth2Proxy:
+  enabled: true
+  replicaCount: 1
+  minAvailable: 0
+  clientId: "integrena-observability"
+  oidcGroupsClaim: "groups"
+  allowedGroup: "/devops"
+  ingress:
+    enabled: true
+    className: "nginx"
+    host: "obs.starter-utility.internal"
+    tlsSecretName: "t0-obs-tls"
+
+provisioner:
+  enabled: true
+  org: "default"

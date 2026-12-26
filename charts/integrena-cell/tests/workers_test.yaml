@@ -267,3 +267,69 @@ tests:
           path: metadata.labels["integrena.io/egress-slug"]
           value: "itron"
         documentIndex: 2
+
+  - it: renders consolidated T0 all-tier worker with S3 secrets, 256Mi tmp, and zero PDB
+    template: worker-default.yaml
+    values:
+      - ../profiles/t0-starter.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: spec.replicas
+          value: 1
+        documentIndex: 0
+      - equal:
+          path: spec.template.spec.terminationGracePeriodSeconds
+          value: 120
+        documentIndex: 0
+      - equal:
+          path: spec.template.spec.containers[0].args
+          value:
+            - worker
+            - temporal
+            - --tier
+            - all
+        documentIndex: 0
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTEGRENA_WORKER_TIER
+            value: "all"
+        documentIndex: 0
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTEGRENA_OBJECT_STORE_ACCESS_KEY
+            valueFrom:
+              secretKeyRef:
+                name: integrena-object-store-credentials
+                key: access_key
+                optional: true
+        documentIndex: 0
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: tmp
+            emptyDir:
+              sizeLimit: 256Mi
+        documentIndex: 0
+
+  - it: fails fast when consolidated T0 tier=all is combined with separate batch pool
+    template: worker-default.yaml
+    set:
+      workers.default.tier: "all"
+      workers.critical.enabled: false
+      workers.batch.enabled: true
+    asserts:
+      - failedTemplate:
+          errorMessage: "workers.default.tier=all (consolidated T0 mode) cannot be combined with workers.critical.enabled, workers.batch.enabled, or workers.egress; disable separate pools to prevent duplicate consumers"
+
+  - it: fails fast when stream worker is enabled without kafkaBootstrapServers or connection
+    template: worker-stream.yaml
+    set:
+      workers.stream.enabled: true
+      endpoints.kafkaBootstrapServers: ""
+    asserts:
+      - failedTemplate:
+          errorMessage: "workers.stream.enabled=true requires endpoints.kafkaBootstrapServers (or workers.stream.connection) to be set; disable workers.stream.enabled for batch-only T0 cells"

@@ -1,4 +1,11 @@
 {{- if .Values.workers.default.enabled }}
+{{- $tier := .Values.workers.default.tier | default "default" }}
+{{- $isConsolidated := eq $tier "all" }}
+{{- if $isConsolidated }}
+{{- if or .Values.workers.critical.enabled .Values.workers.batch.enabled (gt (len .Values.workers.egress) 0) }}
+{{- fail "workers.default.tier=all (consolidated T0 mode) cannot be combined with workers.critical.enabled, workers.batch.enabled, or workers.egress; disable separate pools to prevent duplicate consumers" }}
+{{- end }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -27,21 +34,43 @@ spec:
       securityContext:
         {{- include "integrena-cell.podSecurityContext" . | nindent 8 }}
       {{- include "integrena-cell.topologySpread" (dict "name" "integrena-default-worker" "instance" .Release.Name) | nindent 6 }}
-      terminationGracePeriodSeconds: 60
+      terminationGracePeriodSeconds: {{ if $isConsolidated }}120{{ else }}60{{ end }}
       containers:
         - name: default-worker
           image: {{ include "integrena-cell.image" (dict "registry" .Values.global.imageRegistry "airgapMirror" .Values.global.airgapMirrorRegistry "image" .Values.workers.image) | quote }}
           imagePullPolicy: {{ .Values.global.imagePullPolicy }}
           args:
+            {{- if $isConsolidated }}
+            - "worker"
+            - "temporal"
+            - "--tier"
+            - "all"
+            {{- else }}
             {{- toYaml .Values.workers.default.args | nindent 12 }}
+            {{- end }}
           env:
             {{- include "integrena-cell.commonEnv" . | nindent 12 }}
             - name: INTEGRENA_WORKER_TIER
-              value: "default"
+              value: {{ $tier | quote }}
             - name: INTEGRENA_MTLS_DIR
               value: "/var/run/integrena/mtls"
             - name: OTEL_SERVICE_NAME
               value: "{{ .Values.global.cellId }}-default-worker"
+            {{- if $isConsolidated }}
+            # optional: true supports passwordless IAM federation (AWS IRSA / GCP Workload Identity / Azure WI)
+            - name: INTEGRENA_OBJECT_STORE_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.externalSecrets.objectStoreSecretName | quote }}
+                  key: access_key
+                  optional: true
+            - name: INTEGRENA_OBJECT_STORE_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.externalSecrets.objectStoreSecretName | quote }}
+                  key: secret_key
+                  optional: true
+            {{- end }}
             {{- with .Values.workers.default.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -75,7 +104,7 @@ spec:
       volumes:
         - name: tmp
           emptyDir:
-            sizeLimit: 64Mi
+            sizeLimit: {{ if $isConsolidated }}256Mi{{ else }}64Mi{{ end }}
         - name: cell-secrets
           secret:
             secretName: {{ .Values.externalSecrets.cellSecretsName | quote }}
