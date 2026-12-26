@@ -1,0 +1,36 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: headlamp
+  namespace: flux-system
+  labels:
+    integrena.io/lifecycle-layer: L3-addons
+    integrena.io/addon: headlamp
+spec:
+  serviceAccountName: flux-addons-reconciler
+  targetNamespace: headlamp
+  storageNamespace: flux-system
+  interval: 30m
+  timeout: 10m
+  dependsOn:
+    - name: external-secrets
+    - name: cert-manager
+  chartRef:
+    kind: OCIRepository
+    name: addon-headlamp-chart
+  install:
+    createNamespace: true
+    crds: Skip
+    remediation:
+      retries: 3
+  upgrade:
+    crds: Skip
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+      strategy: rollback
+      remediateLastFailure: true
+  valuesFrom:
+    - kind: ConfigMap
+      name: addon-headlamp-values
+      valuesKey: values.yaml

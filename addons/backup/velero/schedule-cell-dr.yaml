@@ -15,7 +15,7 @@ spec:
     includedNamespaces:
       - integrena-prod
       - observability
-      - argocd
+      - flux-system
       - cert-manager
     excludedResources:
       - events

@@ -15,11 +15,10 @@ metadata:
   labels:
     {{- include "integrena-cell.labels" . | nindent 4 }}
     integrena.io/bulkhead: ops-cockpit
+  {{- with .Values.gateway.annotations }}
   annotations:
-    argocd.argoproj.io/sync-wave: "3"
-    {{- with .Values.gateway.annotations }}
     {{- toYaml . | nindent 4 }}
-    {{- end }}
+  {{- end }}
 spec:
   parentRefs:
     {{- range .Values.gateway.parentRefs }}

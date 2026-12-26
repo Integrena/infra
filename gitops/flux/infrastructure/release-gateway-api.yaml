@@ -1,0 +1,35 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: gateway-api
+  namespace: flux-system
+  labels:
+    integrena.io/lifecycle-layer: L3-addons
+    integrena.io/addon: gateway-api
+spec:
+  serviceAccountName: flux-addons-reconciler
+  targetNamespace: envoy-gateway-system
+  storageNamespace: flux-system
+  interval: 30m
+  timeout: 10m
+  dependsOn:
+    - name: cert-manager
+  chartRef:
+    kind: OCIRepository
+    name: addon-gateway-api-chart
+  install:
+    createNamespace: true
+    crds: CreateReplace
+    remediation:
+      retries: 3
+  upgrade:
+    crds: CreateReplace
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+      strategy: rollback
+      remediateLastFailure: true
+  valuesFrom:
+    - kind: ConfigMap
+      name: addon-gateway-api-values
+      valuesKey: values.yaml

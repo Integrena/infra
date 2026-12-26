@@ -7,8 +7,6 @@ metadata:
     {{- include "integrena-cell.labels" . | nindent 4 }}
     app.kubernetes.io/name: integrena-sftpgo
     integrena.io/bulkhead: sftpgo
-  annotations:
-    argocd.argoproj.io/sync-wave: "0"
 spec:
   replicas: {{ .Values.optionalComponents.sftpgo.replicaCount }}
   {{- include "integrena-cell.rollingUpdateSpec" . | nindent 2 }}
@@ -101,8 +99,6 @@ metadata:
     {{- include "integrena-cell.labels" . | nindent 4 }}
     app.kubernetes.io/name: integrena-polaris
     integrena.io/bulkhead: polaris
-  annotations:
-    argocd.argoproj.io/sync-wave: "0"
 spec:
   replicas: {{ .Values.optionalComponents.polarisIcebergCatalog.replicaCount }}
   {{- include "integrena-cell.rollingUpdateSpec" . | nindent 2 }}

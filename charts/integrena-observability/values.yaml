@@ -30,6 +30,8 @@ security:
     kubernetes.io/metadata.name: integrena-platform
   cellNamespaceSelector:
     kubernetes.io/metadata.name: integrena-cell
+  gitopsNamespaceSelector:
+    kubernetes.io/metadata.name: flux-system
   databaseEgressCidrs:
     - "10.0.0.0/8"
   objectStoreEgressCidrs:
@@ -101,6 +103,8 @@ otelCollector:
   basicAuthSecretName: "integrena-otel-openobserve-auth"
   basicAuthRemoteKey: "utility/otel-openobserve-basic-auth"
   enableKubernetesMetrics: true
+  enableFluxMetrics: true
+  fluxNamespace: "flux-system"
   kubernetesApiEgressCidrs:
     - "10.0.0.0/8"
     - "172.16.0.0/12"
@@ -135,6 +139,7 @@ otelCollector:
 kubeStateMetrics:
   enabled: false
   externalEndpoint: ""
+  enableFluxCustomResourceMetrics: true
   image:
     registry: "registry.k8s.io"
     repository: kube-state-metrics/kube-state-metrics
@@ -184,7 +189,6 @@ oauth2Proxy:
 
 provisioner:
   enabled: false
-  useArgoPostSyncHook: true
   backoffLimit: 3
   activeDeadlineSeconds: 300
   ttlSecondsAfterFinished: 600
@@ -196,7 +200,7 @@ provisioner:
   command:
     - "python3"
     - "-m"
-    - "observability.scripts.provision_all"
+    - "observability.provisioner.provision_all"
   openobserveEndpoint: ""
   openobserveEgressCidrs: []
   org: "default"

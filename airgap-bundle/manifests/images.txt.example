@@ -1,0 +1,50 @@
+# Canonical air-gap image list for Integrena Cells (dedicated on-prem air-gapped & cloud BYOC)
+# Format: <source-image-ref> <target-relative-ref-under-airgapMirrorRegistry>
+# Import with:
+#   ./airgap-bundle/scripts/import-to-private-registry.sh --bundle-dir ./bundle --target-registry registry.internal.cell.local/integrena --cosign-pub ./cosign.pub
+# Then set in Helm values:
+#   global.airgapMirrorRegistry: "registry.internal.cell.local/integrena"
+
+# First-party Integrena Cell images
+ghcr.io/integrena/integrena-api:0.2.0 integrena-api:0.2.0
+ghcr.io/integrena/integrena-web:0.2.0 integrena-web:0.2.0
+ghcr.io/integrena/integrena-runtime:0.2.0 integrena-runtime:0.2.0
+
+# Optional third-party cell components
+docker.io/drakkan/sftpgo:v2.6.6-alpine drakkan/sftpgo:v2.6.6-alpine
+docker.io/apache/polaris:0.9.0-incubating apache/polaris:0.9.0-incubating
+
+# Independent Per-Cell Observability Stack (OpenObserve HA + OTel Collector + KSM + OAuth2 Proxy + Provisioner)
+docker.io/openobserve/openobserve:v1.2.0 openobserve/openobserve:v1.2.0
+docker.io/otel/opentelemetry-collector-contrib:0.140.0 otel/opentelemetry-collector-contrib:0.140.0
+registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.14.0 kube-state-metrics/kube-state-metrics:v2.14.0
+quay.io/oauth2-proxy/oauth2-proxy:v7.8.1 oauth2-proxy/oauth2-proxy:v7.8.1
+ghcr.io/integrena/integrena-observability-provisioner:0.2.0 integrena-observability-provisioner:0.2.0
+
+# Per-Cell Flux CD v2 GitOps Controllers (flux2:2.15.0 Core 4 ONLY — zero image-automation in Prod)
+ghcr.io/fluxcd/source-controller:v1.5.0 fluxcd/source-controller:v1.5.0
+ghcr.io/fluxcd/kustomize-controller:v1.5.1 fluxcd/kustomize-controller:v1.5.1
+ghcr.io/fluxcd/helm-controller:v1.2.0 fluxcd/helm-controller:v1.2.0
+ghcr.io/fluxcd/notification-controller:v1.5.0 fluxcd/notification-controller:v1.5.0
+
+# Day-2 Visual UI (Headlamp + Offline-Baked Official Flux Plugin — zero runtime internet downloads)
+ghcr.io/headlamp-k8s/headlamp:v0.29.0 headlamp-k8s/headlamp:v0.29.0
+ghcr.io/integrena/headlamp-flux-plugin:0.5.0 headlamp-flux-plugin:0.5.0
+
+# L3 Cluster Platform Add-Ons (100% Self-Hosted & Air-Gap Native)
+ghcr.io/kyverno/kyverno:v1.13.4 kyverno/kyverno:v1.13.4
+quay.io/jetstack/cert-manager-controller:v1.17.1 jetstack/cert-manager-controller:v1.17.1
+ghcr.io/external-secrets/external-secrets:v0.14.3 external-secrets/external-secrets:v0.14.3
+docker.io/envoyproxy/gateway:v1.3.1 envoyproxy/gateway:v1.3.1
+ghcr.io/aquasecurity/trivy-operator:0.24.1 aquasecurity/trivy-operator:0.24.1
+ghcr.io/kedacore/keda:v2.16.1 kedacore/keda:v2.16.1
+docker.io/velero/velero:v1.15.2 velero/velero:v1.15.2
+
+# L2 Pure-Kubernetes Stateful Data Services (gitops/flux/data-services/ — AWS/GCP/Azure/OCI Pure-K8s & Private DC)
+ghcr.io/openbao/openbao:2.1.0 openbao/openbao:2.1.0
+ghcr.io/cloudnative-pg/cloudnative-pg:1.24.1 cloudnative-pg/cloudnative-pg:1.24.1
+ghcr.io/cloudnative-pg/postgresql:16.6 cloudnative-pg/postgresql:16.6
+quay.io/strimzi/operator:0.44.0 strimzi/operator:0.44.0
+quay.io/strimzi/kafka:0.44.0-kafka-3.8.0 strimzi/kafka:0.44.0-kafka-3.8.0
+quay.io/minio/operator:v6.0.4 minio/operator:v6.0.4
+quay.io/minio/minio:RELEASE.2024-11-07T00-52-20Z minio/minio:RELEASE.2024-11-07T00-52-20Z

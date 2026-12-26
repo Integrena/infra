@@ -1,0 +1,14 @@
+# Cell-Local Notification Provider (Routes Flux alerts strictly to customer-local webhook sink via ESO)
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Provider
+metadata:
+  name: cell-local-webhook
+  namespace: flux-system
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+    integrena.io/lifecycle-layer: L6-ops
+spec:
+  type: generic
+  # Secret managed by ESO containing key 'address' (e.g., cell OpenObserve / Teams / PagerDuty / ServiceNow)
+  secretRef:
+    name: flux-cell-webhook-url

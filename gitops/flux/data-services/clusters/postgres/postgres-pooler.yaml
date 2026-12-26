@@ -1,0 +1,55 @@
+# Reference CloudNativePG PgBouncer Pooler CR for T3/T4 Large/Mega cells and Multi-Tenant shards.
+# Recommended when total cell pod count exceeds ~20 pods (API + Temporal/Stream workers).
+# Service endpoint created automatically by CNPG:
+#   integrena-pg-pooler-rw.integrena-platform.svc.cluster.local:5432
+# Pair with values.yaml: database.pool.statementCacheSize: 0 (auto-0 in multi_tenant mode).
+apiVersion: postgresql.cnpg.io/v1
+kind: Pooler
+metadata:
+  name: integrena-pg-pooler-rw
+  namespace: integrena-platform
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+    integrena.io/lifecycle-layer: L2-data-services
+spec:
+  cluster:
+    name: integrena-pg
+  instances: 2
+  type: rw
+  pgbouncer:
+    poolMode: transaction
+    parameters:
+      max_client_conn: "2000"
+      default_pool_size: "50"
+      reserve_pool_size: "10"
+      server_idle_timeout: "300"
+      query_wait_timeout: "30"
+  monitoring:
+    enablePodMonitor: true
+  template:
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: pgbouncer
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+              ephemeral-storage: "128Mi"
+            limits:
+              cpu: "1"
+              memory: "512Mi"
+              ephemeral-storage: "256Mi"

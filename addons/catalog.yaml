@@ -4,7 +4,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: integrena-addons-catalog
-  namespace: argocd
+  namespace: flux-system
   labels:
     app.kubernetes.io/part-of: integrena-platform
     integrena.io/lifecycle-layer: L3-addons
@@ -12,7 +12,7 @@ data:
   catalog.yaml: |
     tiers:
       t1-small:
-        argocd: true
+        flux: true
         externalSecretsOperator: true
         certManager: true
         kyverno: true
@@ -23,7 +23,7 @@ data:
         trivyOperator: false
         velero: false
       t2-mid:
-        argocd: true
+        flux: true
         externalSecretsOperator: true
         certManager: true
         kyverno: true
@@ -34,7 +34,7 @@ data:
         trivyOperator: true
         velero: true
       t3-large:
-        argocd: true
+        flux: true
         externalSecretsOperator: true
         certManager: true
         kyverno: true
@@ -45,7 +45,7 @@ data:
         trivyOperator: true
         velero: true
       t4-mega:
-        argocd: true
+        flux: true
         externalSecretsOperator: true
         certManager: true
         kyverno: true

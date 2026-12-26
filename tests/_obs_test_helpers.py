@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from urllib.parse import urlparse
 
-from observability.scripts.openobserve_http import HttpResponse
+from observability.provisioner.openobserve_http import HttpResponse
 
 RequestHandler = Callable[[str, str, Mapping[str, str] | None, object | None], HttpResponse]
 

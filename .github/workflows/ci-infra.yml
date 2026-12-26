@@ -72,8 +72,6 @@ jobs:
               - 'providers/gcp/**'
             provider_oci:
               - 'providers/oci/**'
-            provider_onprem:
-              - 'providers/onprem/**'
             gitops_airgap:
               - 'gitops/**'
               - 'addons/**'
@@ -104,7 +102,6 @@ jobs:
           F_AZURE: ${{ steps.filter.outputs.provider_azure }}
           F_GCP: ${{ steps.filter.outputs.provider_gcp }}
           F_OCI: ${{ steps.filter.outputs.provider_oci }}
-          F_ONPREM: ${{ steps.filter.outputs.provider_onprem }}
           F_GITOPS: ${{ steps.filter.outputs.gitops_airgap }}
         run: |
           set -euo pipefail
@@ -114,7 +111,7 @@ jobs:
             HELM="true"
             OBS="true"
             CONTRACTS="true"
-            PROVIDERS='["aws/foundation","aws/data","azure/foundation","azure/data","gcp/foundation","gcp/data","oci/foundation","oci/data","onprem"]'
+            PROVIDERS='["aws/foundation","aws/data","azure/foundation","azure/data","gcp/foundation","gcp/data","oci/foundation","oci/data"]'
           else
             WORKFLOWS="${F_WORKFLOWS:-false}"
             DOCS="${F_DOCS:-false}"
@@ -129,13 +126,11 @@ jobs:
               --arg azure "${F_AZURE:-false}" \
               --arg gcp "${F_GCP:-false}" \
               --arg oci "${F_OCI:-false}" \
-              --arg onprem "${F_ONPREM:-false}" \
               '[]
               + (if $aws == "true" then ["aws/foundation","aws/data"] else [] end)
               + (if $azure == "true" then ["azure/foundation","azure/data"] else [] end)
               + (if $gcp == "true" then ["gcp/foundation","gcp/data"] else [] end)
-              + (if $oci == "true" then ["oci/foundation","oci/data"] else [] end)
-              + (if $onprem == "true" then ["onprem"] else [] end)')"
+              + (if $oci == "true" then ["oci/foundation","oci/data"] else [] end)')"
 
             CONTRACTS="false"
             if [[ "${HELM}" == "true" || "${OBS}" == "true" || "${F_GITOPS}" == "true" || "${PROVIDERS}" != "[]" ]]; then
@@ -298,7 +293,7 @@ jobs:
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
-          file: ./observability/Dockerfile
+          file: ./observability/provisioner/Dockerfile
           platforms: linux/amd64
           push: false
           load: true
@@ -330,16 +325,33 @@ jobs:
       - name: Install kubeconform (SHA-256 verified)
         uses: ./.github/actions/install-kubeconform
 
-      - name: Validate Argo CD manifests with kubeconform
+      - name: Validate Flux CD v2 manifests with kubeconform
         run: |
           kubeconform -strict -summary \
             -schema-location default \
             -schema-location "${CRDS_CATALOG_URL}" \
-            gitops/argocd/appproject-cell.yaml \
-            gitops/argocd/application-cell.yaml \
-            gitops/argocd/applicationset-multi-env.yaml \
-            gitops/argocd/appproject-addons.yaml \
-            gitops/argocd/applicationset-addons.yaml
+            gitops/flux/install/network-policy-flux-system.yaml \
+            gitops/flux/install/rbac-reconcilers.yaml \
+            gitops/flux/clusters/cell-template/kustomizations-dag.yaml \
+            gitops/flux/infrastructure/sources-addons.yaml \
+            gitops/flux/infrastructure/release-cert-manager.yaml \
+            gitops/flux/infrastructure/release-external-secrets.yaml \
+            gitops/flux/infrastructure/release-kyverno.yaml \
+            gitops/flux/infrastructure/release-gateway-api.yaml \
+            gitops/flux/infrastructure/release-headlamp.yaml \
+            gitops/flux/infrastructure/release-velero.yaml \
+            gitops/flux/data-services/operators/namespace.yaml \
+            gitops/flux/data-services/operators/sources-data.yaml \
+            gitops/flux/data-services/operators/release-openbao.yaml \
+            gitops/flux/data-services/operators/release-cnpg.yaml \
+            gitops/flux/data-services/operators/release-strimzi.yaml \
+            gitops/flux/data-services/operators/release-minio-operator.yaml \
+            gitops/flux/observability/oci-repository.yaml \
+            gitops/flux/observability/helmrelease-observability.yaml \
+            gitops/flux/apps/integrena-cell/base/oci-repository-cell.yaml \
+            gitops/flux/apps/integrena-cell/base/helmrelease-cell.yaml \
+            gitops/flux/notifications/provider-cell-webhook.yaml \
+            gitops/flux/notifications/alert-cell-gitops.yaml
 
       - name: Validate L3 Cluster Add-On manifests with kubeconform
         run: |
@@ -353,18 +365,19 @@ jobs:
             addons/backup/velero/schedule-cell-dr.yaml \
             providers/aws/manifests/karpenter-nodepool.yaml
 
-      - name: Validate On-Prem Operator CR manifests with kubeconform
+      - name: Validate Pure-Kubernetes Data-Services CR manifests with kubeconform
         run: |
           kubeconform -strict -summary -ignore-missing-schemas \
             -schema-location default \
             -schema-location "${CRDS_CATALOG_URL}" \
-            providers/onprem/manifests/postgres-cluster.yaml \
-            providers/onprem/manifests/kafka-cluster.yaml \
-            providers/onprem/manifests/minio-tenant.yaml \
-            providers/onprem/manifests/cluster-secret-store.yaml
+            gitops/flux/data-services/clusters/postgres/postgres-cluster.yaml \
+            gitops/flux/data-services/clusters/postgres/postgres-pooler.yaml \
+            gitops/flux/data-services/clusters/kafka/kafka-cluster.yaml \
+            gitops/flux/data-services/clusters/object-store/minio-tenant.yaml \
+            gitops/flux/data-services/clusters/openbao/cluster-secret-store.yaml
 
       - name: ShellCheck air-gap and CI shell scripts
-        run: shellcheck -S warning airgap-bundle/*.sh scripts/ci/*.sh
+        run: shellcheck -S warning airgap-bundle/scripts/*.sh scripts/ci/*.sh
 
       - name: Setup uv and Python 3.13
         uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5

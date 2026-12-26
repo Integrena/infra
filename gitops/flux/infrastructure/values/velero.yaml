@@ -1,0 +1,47 @@
+# Hardened Velero Helm Values (Local S3-Compatible Backup Target, Restricted PSS)
+# Scope: Kubernetes cluster manifests & non-database PVCs ONLY.
+# Live PostgreSQL & Kafka DR are owned natively by L2 (PostgreSQL PITR/WAL + S3 WORM replication + Kafka replication).
+configuration:
+  backupStorageLocation:
+    - name: default
+      provider: aws
+      bucket: integrena-velero-backups
+      config:
+        region: us-east-1
+        s3ForcePathStyle: "true"
+        s3Url: "https://s3.utility.internal"
+  defaultBackupStorageLocation: default
+  uploaderType: kopia
+
+credentials:
+  useSecret: true
+  existingSecret: velero-object-store-credentials
+
+snapshotsEnabled: false
+deployNodeAgent: true
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10000
+  runAsGroup: 10000
+  fsGroup: 10000
+  seccompProfile:
+    type: RuntimeDefault
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+resources:
+  requests:
+    cpu: "100m"
+    memory: "256Mi"
+  limits:
+    cpu: "500m"
+    memory: "512Mi"
+
+metrics:
+  enabled: true

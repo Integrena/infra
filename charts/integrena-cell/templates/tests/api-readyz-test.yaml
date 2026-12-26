@@ -1,0 +1,45 @@
+{{- if .Values.api.enabled }}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ .Release.Name }}-api-readyz-test
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    app.kubernetes.io/name: integrena-api-smoke-test
+    integrena.io/bulkhead: smoke-test
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  serviceAccountName: {{ .Release.Name }}-api
+  automountServiceAccountToken: false
+  activeDeadlineSeconds: 60
+  {{- include "integrena-cell.imagePullSecrets" . | nindent 2 }}
+  securityContext:
+    {{- include "integrena-cell.podSecurityContext" . | nindent 4 }}
+  containers:
+    - name: api-readyz-check
+      image: {{ include "integrena-cell.image" (dict "registry" .Values.global.imageRegistry "airgapMirror" .Values.global.airgapMirrorRegistry "image" .Values.api.image) | quote }}
+      imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+      command:
+        - python
+        - -c
+        - >-
+          import sys, urllib.request;
+          resp = urllib.request.urlopen("http://{{ .Release.Name }}-api:{{ .Values.api.service.port }}/readyz", timeout=10);
+          status = resp.status;
+          resp.close();
+          sys.exit(0 if status == 200 else 1)
+      resources:
+        requests:
+          cpu: "25m"
+          memory: "64Mi"
+          ephemeral-storage: "32Mi"
+        limits:
+          cpu: "100m"
+          memory: "128Mi"
+          ephemeral-storage: "64Mi"
+      securityContext:
+        {{- include "integrena-cell.containerSecurityContext" . | nindent 8 }}
+{{- end }}

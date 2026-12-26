@@ -12,7 +12,7 @@ Single-source-of-truth OpenTelemetry Collector Gateway config (consumed by both 
 {{- else if $ksm.externalEndpoint -}}
 {{- $ksmTarget = $ksm.externalEndpoint -}}
 {{- end -}}
-{{- $hasPromScrape := or (and $otel.enableKubernetesMetrics (ne $ksmTarget "")) (gt (len $otel.scrapeTargets) 0) -}}
+{{- $hasPromScrape := or (and $otel.enableKubernetesMetrics (ne $ksmTarget "")) $otel.enableFluxMetrics (gt (len $otel.scrapeTargets) 0) -}}
 extensions:
   health_check:
     endpoint: 0.0.0.0:13133
@@ -34,6 +34,21 @@ receivers:
           metrics_path: /metrics
           static_configs:
             - targets: [{{ $ksmTarget | quote }}]
+        {{- end }}
+        {{- if $otel.enableFluxMetrics }}
+        - job_name: flux-controllers
+          scrape_interval: 30s
+          metrics_path: /metrics
+          kubernetes_sd_configs:
+            - role: pod
+              namespaces:
+                names: [{{ $otel.fluxNamespace | default "flux-system" | quote }}]
+          relabel_configs:
+            - source_labels: [__meta_kubernetes_pod_container_port_name]
+              action: keep
+              regex: http-prom
+            - source_labels: [__meta_kubernetes_pod_label_app]
+              target_label: flux_controller
         {{- end }}
         {{- range $otel.scrapeTargets }}
         - job_name: {{ .name | quote }}

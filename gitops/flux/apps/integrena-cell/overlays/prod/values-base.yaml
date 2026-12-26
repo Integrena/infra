@@ -1,0 +1,6 @@
+global:
+  cellId: "reference-sandbox"
+  tenancyMode: "dedicated"
+  airgapMirrorRegistry: "registry.internal.cell.local/integrena"
+security:
+  enableNetworkPolicies: true

@@ -1,0 +1,85 @@
+# Cosign-Verified OCI Chart Sources for Pure-Kubernetes L2 Stateful Data Operators
+# Works identically in Cloud Pure-K8s (AWS/GCP/Azure/OCI) and Air-Gapped Private Data Centers.
+apiVersion: source.toolkit.fluxcd.io/v1beta2
+kind: OCIRepository
+metadata:
+  name: data-openbao-chart
+  namespace: flux-system
+spec:
+  interval: 1h
+  url: oci://registry.internal.cell.local/integrena/charts/openbao
+  layerSelector:
+    mediaType: "application/vnd.cncf.helm.chart.content.v1.tar+gzip"
+    operation: copy
+  ref:
+    tag: "0.10.2"
+    digest: "sha256:0000000000000000000000000000000000000000000000000000000000000011"
+  secretRef:
+    name: private-oci-pull-secret
+  verify:
+    provider: cosign
+    secretRef:
+      name: integrena-cosign-pub
+---
+apiVersion: source.toolkit.fluxcd.io/v1beta2
+kind: OCIRepository
+metadata:
+  name: data-cnpg-chart
+  namespace: flux-system
+spec:
+  interval: 1h
+  url: oci://registry.internal.cell.local/integrena/charts/cloudnative-pg
+  layerSelector:
+    mediaType: "application/vnd.cncf.helm.chart.content.v1.tar+gzip"
+    operation: copy
+  ref:
+    tag: "0.22.1"
+    digest: "sha256:0000000000000000000000000000000000000000000000000000000000000012"
+  secretRef:
+    name: private-oci-pull-secret
+  verify:
+    provider: cosign
+    secretRef:
+      name: integrena-cosign-pub
+---
+apiVersion: source.toolkit.fluxcd.io/v1beta2
+kind: OCIRepository
+metadata:
+  name: data-strimzi-chart
+  namespace: flux-system
+spec:
+  interval: 1h
+  url: oci://registry.internal.cell.local/integrena/charts/strimzi-kafka-operator
+  layerSelector:
+    mediaType: "application/vnd.cncf.helm.chart.content.v1.tar+gzip"
+    operation: copy
+  ref:
+    tag: "0.44.0"
+    digest: "sha256:0000000000000000000000000000000000000000000000000000000000000013"
+  secretRef:
+    name: private-oci-pull-secret
+  verify:
+    provider: cosign
+    secretRef:
+      name: integrena-cosign-pub
+---
+apiVersion: source.toolkit.fluxcd.io/v1beta2
+kind: OCIRepository
+metadata:
+  name: data-minio-operator-chart
+  namespace: flux-system
+spec:
+  interval: 1h
+  url: oci://registry.internal.cell.local/integrena/charts/minio-operator
+  layerSelector:
+    mediaType: "application/vnd.cncf.helm.chart.content.v1.tar+gzip"
+    operation: copy
+  ref:
+    tag: "6.0.4"
+    digest: "sha256:0000000000000000000000000000000000000000000000000000000000000014"
+  secretRef:
+    name: private-oci-pull-secret
+  verify:
+    provider: cosign
+    secretRef:
+      name: integrena-cosign-pub

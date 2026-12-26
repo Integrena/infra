@@ -21,11 +21,12 @@ output "secret_store_config" {
   }
 }
 
-output "argocd_bootstrap_info" {
-  description = "Per-Customer In-Cluster Argo CD deployment status."
+output "gitops_bootstrap_info" {
+  description = "Per-Customer In-Cluster Flux CD v2 deployment status."
   value = {
-    bootstrapped  = var.bootstrap_argocd
-    namespace     = "argocd"
-    chart_version = var.argocd_chart_version
+    engine        = "flux"
+    bootstrapped  = var.bootstrap_flux
+    namespace     = "flux-system"
+    chart_version = var.flux_chart_version
   }
 }

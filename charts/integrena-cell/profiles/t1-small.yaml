@@ -1,5 +1,5 @@
 # T1 — Small Utility Sizing Profile (< 250K meters · Municipal / Co-op / Sandbox)
-# Aligns 1:1 with docs/sizing-and-cost/utility-tiers-and-oci-cost-model.md
+# Aligns 1:1 with docs/sizing-and-cost/cell-tiers-and-oci-cost-model.md
 global:
   cellId: "t1-small-cell"
   tenancyMode: "dedicated"

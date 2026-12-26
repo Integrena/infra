@@ -349,7 +349,6 @@
       "required": ["enabled", "backoffLimit", "activeDeadlineSeconds", "image", "command", "resources"],
       "properties": {
         "enabled": { "type": "boolean" },
-        "useArgoPreSyncHook": { "type": "boolean" },
         "backoffLimit": { "type": "integer", "minimum": 1, "maximum": 10 },
         "activeDeadlineSeconds": { "type": "integer", "minimum": 30, "maximum": 3600 },
         "ttlSecondsAfterFinished": { "type": "integer", "minimum": 60 },

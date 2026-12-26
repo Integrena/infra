@@ -1,6 +1,6 @@
 # Exclude CI validation fixtures and helm-unittest suites from published OCI chart archives.
-ci/
-tests/
+/ci/
+/tests/
 .DS_Store
 *.swp
 *.bak

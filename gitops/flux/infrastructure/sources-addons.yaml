@@ -1,0 +1,126 @@
+# Cosign-Verified OCI Chart Sources for L3 Platform Add-Ons (Air-Gap & Cloud BYOC)
+apiVersion: source.toolkit.fluxcd.io/v1beta2
+kind: OCIRepository
+metadata:
+  name: addon-cert-manager-chart
+  namespace: flux-system
+spec:
+  interval: 1h
+  url: oci://registry.internal.cell.local/integrena/charts/cert-manager
+  layerSelector:
+    mediaType: "application/vnd.cncf.helm.chart.content.v1.tar+gzip"
+    operation: copy
+  ref:
+    tag: "v1.17.1"
+    digest: "sha256:0000000000000000000000000000000000000000000000000000000000000001"
+  secretRef:
+    name: private-oci-pull-secret
+  verify:
+    provider: cosign
+    secretRef:
+      name: integrena-cosign-pub
+---
+apiVersion: source.toolkit.fluxcd.io/v1beta2
+kind: OCIRepository
+metadata:
+  name: addon-external-secrets-chart
+  namespace: flux-system
+spec:
+  interval: 1h
+  url: oci://registry.internal.cell.local/integrena/charts/external-secrets
+  layerSelector:
+    mediaType: "application/vnd.cncf.helm.chart.content.v1.tar+gzip"
+    operation: copy
+  ref:
+    tag: "0.14.3"
+    digest: "sha256:0000000000000000000000000000000000000000000000000000000000000002"
+  secretRef:
+    name: private-oci-pull-secret
+  verify:
+    provider: cosign
+    secretRef:
+      name: integrena-cosign-pub
+---
+apiVersion: source.toolkit.fluxcd.io/v1beta2
+kind: OCIRepository
+metadata:
+  name: addon-kyverno-chart
+  namespace: flux-system
+spec:
+  interval: 1h
+  url: oci://registry.internal.cell.local/integrena/charts/kyverno
+  layerSelector:
+    mediaType: "application/vnd.cncf.helm.chart.content.v1.tar+gzip"
+    operation: copy
+  ref:
+    tag: "3.3.7"
+    digest: "sha256:0000000000000000000000000000000000000000000000000000000000000003"
+  secretRef:
+    name: private-oci-pull-secret
+  verify:
+    provider: cosign
+    secretRef:
+      name: integrena-cosign-pub
+---
+apiVersion: source.toolkit.fluxcd.io/v1beta2
+kind: OCIRepository
+metadata:
+  name: addon-gateway-api-chart
+  namespace: flux-system
+spec:
+  interval: 1h
+  url: oci://registry.internal.cell.local/integrena/charts/gateway-helm
+  layerSelector:
+    mediaType: "application/vnd.cncf.helm.chart.content.v1.tar+gzip"
+    operation: copy
+  ref:
+    tag: "v1.3.1"
+    digest: "sha256:0000000000000000000000000000000000000000000000000000000000000004"
+  secretRef:
+    name: private-oci-pull-secret
+  verify:
+    provider: cosign
+    secretRef:
+      name: integrena-cosign-pub
+---
+apiVersion: source.toolkit.fluxcd.io/v1beta2
+kind: OCIRepository
+metadata:
+  name: addon-headlamp-chart
+  namespace: flux-system
+spec:
+  interval: 1h
+  url: oci://registry.internal.cell.local/integrena/charts/headlamp
+  layerSelector:
+    mediaType: "application/vnd.cncf.helm.chart.content.v1.tar+gzip"
+    operation: copy
+  ref:
+    tag: "0.29.0"
+    digest: "sha256:0000000000000000000000000000000000000000000000000000000000000005"
+  secretRef:
+    name: private-oci-pull-secret
+  verify:
+    provider: cosign
+    secretRef:
+      name: integrena-cosign-pub
+---
+apiVersion: source.toolkit.fluxcd.io/v1beta2
+kind: OCIRepository
+metadata:
+  name: addon-velero-chart
+  namespace: flux-system
+spec:
+  interval: 1h
+  url: oci://registry.internal.cell.local/integrena/charts/velero
+  layerSelector:
+    mediaType: "application/vnd.cncf.helm.chart.content.v1.tar+gzip"
+    operation: copy
+  ref:
+    tag: "8.5.0"
+    digest: "sha256:0000000000000000000000000000000000000000000000000000000000000006"
+  secretRef:
+    name: private-oci-pull-secret
+  verify:
+    provider: cosign
+    secretRef:
+      name: integrena-cosign-pub

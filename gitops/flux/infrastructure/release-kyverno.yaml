@@ -1,0 +1,33 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kyverno
+  namespace: flux-system
+  labels:
+    integrena.io/lifecycle-layer: L3-addons
+    integrena.io/addon: kyverno
+spec:
+  serviceAccountName: flux-addons-reconciler
+  targetNamespace: kyverno
+  storageNamespace: flux-system
+  interval: 30m
+  timeout: 10m
+  chartRef:
+    kind: OCIRepository
+    name: addon-kyverno-chart
+  install:
+    createNamespace: true
+    crds: CreateReplace
+    remediation:
+      retries: 3
+  upgrade:
+    crds: CreateReplace
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+      strategy: rollback
+      remediateLastFailure: true
+  valuesFrom:
+    - kind: ConfigMap
+      name: addon-kyverno-values
+      valuesKey: values.yaml

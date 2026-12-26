@@ -1,0 +1,78 @@
+# Independent Per-Cell Observability Flux HelmRelease Values (charts/integrena-observability)
+# Override global.cellId, global.clusterName, openobserve.s3, and oauth2Proxy.ingress.host per customer cell.
+global:
+  cellId: "reference-cell"
+  tenancyMode: "dedicated"
+  env: "prod"
+  clusterName: "reference-cell-k8s"
+  imageRegistry: "ghcr.io/integrena"
+  airgapMirrorRegistry: "registry.internal.cell.local/integrena"
+
+openobserve:
+  enabled: true
+  mode: "cluster"
+  replicaCount: 2
+  minAvailable: 1
+  retentionDays: 30
+  cacheSizeLimit: "1Gi"
+  nats:
+    addr: "nats.integrena-platform.svc.cluster.local:4222"
+  image:
+    registry: "docker.io"
+    repository: openobserve/openobserve
+    tag: "v1.2.0"
+  s3:
+    endpoint: "https://minio.integrena-platform.svc.cluster.local:9000"
+    bucket: "integrena-observability"
+    region: "us-east-1"
+    provider: "s3"
+    forcePathStyle: true
+
+otelCollector:
+  enabled: true
+  replicaCount: 1
+  minAvailable: 0
+  enableKubernetesMetrics: true
+  enableFluxMetrics: true
+  fluxNamespace: "flux-system"
+  image:
+    registry: "docker.io"
+    repository: otel/opentelemetry-collector-contrib
+    tag: "0.140.0"
+  nodeAgent:
+    enabled: true
+    enableHostPodLogs: false
+    kubeletInsecureSkipVerify: false
+
+kubeStateMetrics:
+  enabled: true
+  enableFluxCustomResourceMetrics: true
+  image:
+    registry: "registry.k8s.io"
+    repository: kube-state-metrics/kube-state-metrics
+    tag: "v2.14.0"
+
+oauth2Proxy:
+  enabled: true
+  replicaCount: 2
+  minAvailable: 1
+  clientId: "integrena-observability"
+  oidcGroupsClaim: "groups"
+  allowedGroup: "/devops"
+  image:
+    registry: "quay.io"
+    repository: oauth2-proxy/oauth2-proxy
+    tag: "v7.8.1"
+  ingress:
+    enabled: true
+    className: "nginx"
+    host: "obs.cell.internal"
+    tlsSecretName: "cell-obs-tls"
+
+provisioner:
+  enabled: true
+  org: "default"
+  image:
+    registry: ""
+    repository: integrena-observability-provisioner
+    tag: "0.2.0"

@@ -23,8 +23,6 @@ metadata:
     app.kubernetes.io/name: integrena-egress-{{ .slug }}-worker
     integrena.io/bulkhead: egress
     integrena.io/egress-slug: {{ .slug | quote }}
-  annotations:
-    argocd.argoproj.io/sync-wave: "1"
 spec:
   replicas: {{ .replicaCount }}
   {{- include "integrena-cell.rollingUpdateSpec" $ | nindent 2 }}

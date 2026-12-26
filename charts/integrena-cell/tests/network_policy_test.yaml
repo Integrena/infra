@@ -9,7 +9,7 @@ tests:
       optionalComponents.polarisIcebergCatalog.enabled: true
     asserts:
       - hasDocuments:
-          count: 12
+          count: 13
       - isKind:
           of: NetworkPolicy
         documentIndex: 0
@@ -21,16 +21,20 @@ tests:
         documentIndex: 0
       - equal:
           path: metadata.labels["integrena.io/bulkhead"]
-          value: db-maintenance
-        documentIndex: 9
+          value: smoke-test
+        documentIndex: 3
       - equal:
           path: metadata.labels["integrena.io/bulkhead"]
-          value: sftpgo
+          value: db-maintenance
         documentIndex: 10
       - equal:
           path: metadata.labels["integrena.io/bulkhead"]
-          value: polaris
+          value: sftpgo
         documentIndex: 11
+      - equal:
+          path: metadata.labels["integrena.io/bulkhead"]
+          value: polaris
+        documentIndex: 12
 
   - it: allows observability scrape ingress on api when serviceMonitor is enabled
     template: network-policy-bulkhead.yaml
@@ -60,11 +64,11 @@ tests:
               memory: "1Gi"
     asserts:
       - hasDocuments:
-          count: 11
+          count: 12
       - equal:
           path: metadata.labels["integrena.io/bulkhead"]
           value: egress
-        documentIndex: 10
+        documentIndex: 11
 
   - it: restricts api and web ingress strictly to gatewayNamespaceSelector when gateway is enabled
     template: network-policy-bulkhead.yaml
@@ -91,14 +95,14 @@ tests:
             namespaceSelector:
               matchLabels:
                 kubernetes.io/metadata.name: envoy-gateway-system
-        documentIndex: 3
+        documentIndex: 4
       - notContains:
           path: spec.ingress[0].from
           content:
             namespaceSelector:
               matchLabels:
                 kubernetes.io/metadata.name: ingress-nginx
-        documentIndex: 3
+        documentIndex: 4
 
   - it: restricts db-maintenance CronJob egress strictly to PostgreSQL 5432
     template: network-policy-bulkhead.yaml
@@ -106,16 +110,16 @@ tests:
       - equal:
           path: metadata.name
           value: RELEASE-NAME-bulkhead-db-maintenance
-        documentIndex: 9
+        documentIndex: 10
       - equal:
           path: spec.policyTypes
           value:
             - Egress
-        documentIndex: 9
+        documentIndex: 10
       - equal:
           path: spec.egress[0].ports[0].port
           value: 5432
-        documentIndex: 9
+        documentIndex: 10
 
   - it: omits db-maintenance NetworkPolicy when database.maintenance.enabled is false
     template: network-policy-bulkhead.yaml
@@ -123,4 +127,4 @@ tests:
       database.maintenance.enabled: false
     asserts:
       - hasDocuments:
-          count: 9
+          count: 10

@@ -1,0 +1,25 @@
+# Red Hat OpenShift Restricted-v2 SCC Strategic-Merge Patch for Flux CD v2
+# Upstream flux2 sets fsGroup: 1337 on source-controller and kustomize-controller;
+# apply this patch via Kustomize or Helm --post-renderer on OpenShift so Restricted-v2
+# assigns arbitrary namespace UID/fsGroup ranges cleanly.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: source-controller
+  namespace: flux-system
+spec:
+  template:
+    spec:
+      securityContext:
+        fsGroup: null
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kustomize-controller
+  namespace: flux-system
+spec:
+  template:
+    spec:
+      securityContext:
+        fsGroup: null

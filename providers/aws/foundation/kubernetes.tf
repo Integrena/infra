@@ -136,17 +136,17 @@ resource "aws_eks_node_group" "cell" {
   ]
 }
 
-resource "helm_release" "argocd" {
-  count            = var.bootstrap_argocd ? 1 : 0
-  name             = "argocd"
-  repository       = "https://argoproj.github.io/argo-helm"
-  chart            = "argo-cd"
-  version          = var.argocd_chart_version
-  namespace        = "argocd"
+resource "helm_release" "flux2" {
+  count            = var.bootstrap_flux ? 1 : 0
+  name             = "flux2"
+  repository       = "oci://ghcr.io/fluxcd-community/charts"
+  chart            = "flux2"
+  version          = var.flux_chart_version
+  namespace        = "flux-system"
   create_namespace = true
   atomic           = true
   wait             = true
-  values           = [file("${path.module}/../../../gitops/argocd/argocd-values.yaml")]
+  values           = [file("${path.module}/../../../gitops/flux/install/flux-instance-values.yaml")]
 
   depends_on = [aws_eks_node_group.cell]
 }

@@ -202,7 +202,6 @@ ingress:
 
 migrations:
   enabled: true
-  useArgoPreSyncHook: true
   backoffLimit: 3
   activeDeadlineSeconds: 600
   ttlSecondsAfterFinished: 600

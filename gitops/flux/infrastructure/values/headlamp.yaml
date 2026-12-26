@@ -1,0 +1,101 @@
+# Hardened CNCF Headlamp Helm Values (Day-2 Kubernetes & Trivy Browser, OIDC RBAC Pass-Through, Restricted PSS)
+# Chart: headlamp/headlamp (installed in L3 namespace 'headlamp')
+# Zero shared cluster-admin ServiceAccount: operators authenticate via OIDC and Kubernetes enforces their native RBAC.
+replicaCount: 2
+
+image:
+  registry: "ghcr.io"
+  repository: "headlamp-k8s/headlamp"
+  pullPolicy: IfNotPresent
+
+serviceAccount:
+  create: true
+  automountServiceAccountToken: false
+
+# CRITICAL: Never bind Headlamp's pod ServiceAccount to cluster-admin.
+clusterRoleBinding:
+  create: false
+
+config:
+  inCluster: true
+  pluginsDir: /headlamp/plugins
+  oidc:
+    # Managed strictly by External Secrets Operator (keys: clientID, clientSecret, issuerURL, scopes).
+    secret:
+      create: false
+    externalSecret:
+      enabled: true
+      name: "headlamp-oidc-credentials"
+
+# Offline-baked official Headlamp Flux plugin (@headlamp-k8s/flux) — zero runtime npm/internet downloads.
+# Mirror image via airgap-bundle/ into customer Harbor registry.
+initContainers:
+  - name: install-flux-plugin-offline
+    image: "ghcr.io/integrena/headlamp-flux-plugin:0.5.0"
+    imagePullPolicy: IfNotPresent
+    command: ["/bin/sh", "-c", "cp -r /plugins/* /headlamp/plugins/"]
+    volumeMounts:
+      - name: headlamp-plugins
+        mountPath: /headlamp/plugins
+    securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      runAsNonRoot: true
+      runAsUser: 10000
+      capabilities:
+        drop:
+          - ALL
+      seccompProfile:
+        type: RuntimeDefault
+    resources:
+      requests:
+        cpu: "25m"
+        memory: "32Mi"
+        ephemeral-storage: "64Mi"
+      limits:
+        cpu: "100m"
+        memory: "64Mi"
+        ephemeral-storage: "128Mi"
+
+volumes:
+  - name: headlamp-plugins
+    emptyDir:
+      sizeLimit: 64Mi
+
+volumeMounts:
+  - name: headlamp-plugins
+    mountPath: /headlamp/plugins
+    readOnly: true
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10000
+  runAsGroup: 10000
+  fsGroup: 10000
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  runAsNonRoot: true
+  privileged: false
+  capabilities:
+    drop:
+      - ALL
+  seccompProfile:
+    type: RuntimeDefault
+
+# Expose strictly via internal Gateway API / private VPN; never public Ingress.
+ingress:
+  enabled: false
+
+resources:
+  requests:
+    cpu: "100m"
+    memory: "128Mi"
+    ephemeral-storage: "128Mi"
+  limits:
+    cpu: "500m"
+    memory: "512Mi"
+    ephemeral-storage: "256Mi"

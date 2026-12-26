@@ -21,8 +21,6 @@ metadata:
   labels:
     {{- include "integrena-observability.labels" . | nindent 4 }}
     integrena.io/secret-scope: observability
-  annotations:
-    argocd.argoproj.io/sync-wave: "-2"
 spec:
   refreshInterval: {{ .Values.externalSecrets.refreshInterval | quote }}
   secretStoreRef:
@@ -161,11 +159,10 @@ metadata:
   labels:
     {{- include "integrena-observability.labels" . | nindent 4 }}
     integrena.io/bulkhead: observability
+  {{- with $proxy.ingress.annotations }}
   annotations:
-    argocd.argoproj.io/sync-wave: "3"
-    {{- with $proxy.ingress.annotations }}
     {{- toYaml . | nindent 4 }}
-    {{- end }}
+  {{- end }}
 spec:
   {{- if $proxy.ingress.className }}
   ingressClassName: {{ $proxy.ingress.className | quote }}

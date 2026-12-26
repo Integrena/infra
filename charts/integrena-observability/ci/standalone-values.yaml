@@ -70,7 +70,6 @@ oauth2Proxy:
 
 provisioner:
   enabled: true
-  useArgoPostSyncHook: true
   org: "default"
   image:
     registry: ""

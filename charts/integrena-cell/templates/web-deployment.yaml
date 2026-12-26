@@ -7,8 +7,6 @@ metadata:
     {{- include "integrena-cell.labels" . | nindent 4 }}
     app.kubernetes.io/name: integrena-web
     integrena.io/bulkhead: web
-  annotations:
-    argocd.argoproj.io/sync-wave: "2"
 spec:
   replicas: {{ .Values.web.replicaCount }}
   {{- include "integrena-cell.rollingUpdateSpec" . | nindent 2 }}

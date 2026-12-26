@@ -1,5 +1,5 @@
 # -----------------------------------------------------------------------------
-# L1 Foundation — Private OKE Cluster (VCN-Native Pod Networking) & Argo CD
+# L1 Foundation — Private OKE Cluster (VCN-Native Pod Networking) & Flux CD v2
 # -----------------------------------------------------------------------------
 resource "oci_containerengine_cluster" "cell" {
   compartment_id     = var.compartment_id
@@ -72,17 +72,17 @@ resource "oci_containerengine_node_pool" "workloads" {
   freeform_tags = local.common_tags
 }
 
-resource "helm_release" "argocd" {
-  count            = var.bootstrap_argocd ? 1 : 0
-  name             = "argocd"
-  repository       = "https://argoproj.github.io/argo-helm"
-  chart            = "argo-cd"
-  version          = var.argocd_chart_version
-  namespace        = "argocd"
+resource "helm_release" "flux2" {
+  count            = var.bootstrap_flux ? 1 : 0
+  name             = "flux2"
+  repository       = "oci://ghcr.io/fluxcd-community/charts"
+  chart            = "flux2"
+  version          = var.flux_chart_version
+  namespace        = "flux-system"
   create_namespace = true
   atomic           = true
   wait             = true
-  values           = [file("${path.module}/../../../gitops/argocd/argocd-values.yaml")]
+  values           = [file("${path.module}/../../../gitops/flux/install/flux-instance-values.yaml")]
 
   depends_on = [oci_containerengine_node_pool.workloads]
 }

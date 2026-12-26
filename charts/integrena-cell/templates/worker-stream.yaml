@@ -7,8 +7,6 @@ metadata:
     {{- include "integrena-cell.labels" . | nindent 4 }}
     app.kubernetes.io/name: integrena-stream-worker
     integrena.io/bulkhead: stream
-  annotations:
-    argocd.argoproj.io/sync-wave: "1"
 spec:
   {{- if not (or .Values.workers.stream.autoscalingEnabled .Values.workers.stream.keda.enabled) }}
   replicas: {{ .Values.workers.stream.replicaCount }}

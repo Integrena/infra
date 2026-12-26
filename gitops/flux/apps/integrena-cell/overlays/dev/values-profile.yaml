@@ -1,0 +1,6 @@
+# T1-Small Dev Profile Defaults (override in customer cell-<cell-id> overlay)
+api:
+  replicaCount: 1
+  autoscalingEnabled: false
+web:
+  replicaCount: 1

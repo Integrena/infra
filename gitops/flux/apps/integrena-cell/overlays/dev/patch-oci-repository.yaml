@@ -1,0 +1,9 @@
+apiVersion: source.toolkit.fluxcd.io/v1beta2
+kind: OCIRepository
+metadata:
+  name: integrena-cell-chart
+spec:
+  interval: 2m
+  ref:
+    tag: null
+    semver: ">=0.3.0 <0.4.0"

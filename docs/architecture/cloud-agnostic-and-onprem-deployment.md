@@ -61,12 +61,14 @@ infra/
 │           ├── network-policies/          #   Zero-trust K8s NetworkPolicies enforcing worker bulkheads!
 │           └── observability/             #   OTel Collector + Prometheus ServiceMonitors + AlertRules
 │
-├── providers/                             # THIN CLOUD / ON-PREM BOOTSTRAP MODULES (OpenTofu / Terraform or Pulumi)
+├── providers/                             # WORLD 1: CLOUD VENDOR BOOTSTRAP MODULES ONLY (OpenTofu)
 │   ├── aws/                               #   VPC, PrivateLink, EKS, KMS CMK, RDS PG16, MSK, S3 WORM, ESO IAM
 │   ├── azure/                             #   VNet, Private Endpoints, AKS, Key Vault, PG Flex, Event Hubs, Storage
 │   ├── gcp/                               #   VPC, GKE, Cloud SQL PG16, Managed Kafka, GCS, Secret Manager
-│   └── onprem/                            #   K8s Operator stack: CloudNativePG, Strimzi/Redpanda, MinIO WORM,
-│                                          #   OpenBao/Vault, Keycloak, Altinity ClickHouse Operator
+│   └── oci/                               #   VCN, OKE, OCI PG16, OCI Streaming, OCI Object Storage, OCI Vault
+│
+├── gitops/flux/data-services/             # WORLD 2: PURE-K8S L2 DATA STACK (any cloud K8s or Private DC, zero Terraform!)
+│                                          #   OpenBao HA, CloudNativePG, Strimzi KRaft, MinIO WORM (prune: false)
 │
 ├── airgap-bundle/                         # OFFLINE / AIR-GAPPED UTILITY DELIVERY TOOLKIT
 │   ├── build-bundle.sh                    #   Exports signed OCI images (Cosign) + Helm chart + SBOM tarball
@@ -96,13 +98,13 @@ utility-acme-power/
 │   │   ├── values-qa.yaml
 │   │   └── values-prod.yaml               # Points to AWS / Azure / On-Prem endpoints & ESO SecretStore
 │   └── infra/                             # Terragrunt L1/L2 stacks calling ONE provider from infra==1.2.0
-│       └── foundation/ + data/            #   e.g. providers/aws/{foundation,data} OR azure/{foundation,data} OR onprem
+│       └── foundation/ + data/            #   e.g. providers/aws/{foundation,data} (Managed), aws/foundation ONLY (Pure-K8s), or skipped (Private DC)
 ```
 
 ### Example: Same Utility App Deploying to On-Prem Data Center vs. AWS vs. Azure
 * **Utility A (AWS):** Runs `providers/aws/foundation` (VPC/KMS/EKS) + `providers/aws/data` (RDS/MSK/S3 WORM) → runs `helm upgrade --install acme oci://.../integrena-cell --version 1.2.0 -f values-prod.yaml`.
 * **Utility B (Azure):** Runs `providers/azure/foundation` (VNet/KV/AKS) + `providers/azure/data` (PG Flex/Event Hubs/ADLS WORM) → runs the **exact same `integrena-cell` Helm chart**!
-* **Utility C (Air-Gapped India/EU Private Data Center):** Imports offline signed bundle tarball into internal Harbor registry → runs `providers/onprem` (CloudNativePG + Redpanda/Strimzi + MinIO WORM + OpenBao + Keycloak) → runs the **exact same `integrena-cell` Helm chart** with **zero internet access**!
+* **Utility C (Air-Gapped India/EU Private Data Center or BYO-Cloud-K8s):** Zero Terraform! Imports offline signed bundle tarball into internal Harbor registry → Flux CD reconciles `gitops/flux/data-services/` (OpenBao + CloudNativePG + Strimzi + MinIO WORM, `prune: false`) → runs the **exact same `integrena-cell` Helm chart** with **zero cloud PaaS lock-in and zero internet access**!
 
 ---
 

@@ -1,0 +1,8 @@
+# T2-Mid QA Profile Defaults
+api:
+  replicaCount: 2
+  autoscalingEnabled: true
+  minReplicas: 2
+  maxReplicas: 6
+web:
+  replicaCount: 2

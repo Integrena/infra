@@ -1,0 +1,12 @@
+# Restricted-PSS namespace for optional Pure-Kubernetes L2 Stateful Data Services
+# Used identically across AWS/GCP/Azure/OCI Pure-K8s and Private Data Center Air-Gap cells.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: integrena-platform
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+    integrena.io/lifecycle-layer: L2-data-services
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted

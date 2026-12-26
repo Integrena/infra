@@ -29,7 +29,7 @@ flowchart LR
     Changes -->|"helm"| Helm["helm-lint: lint, unittest, kubeconform, Trivy (10m)"]
     Changes -->|"provider_matrix != []"| Tofu["opentofu-validate 1.10.0 dynamic matrix (10m)"]
     Changes -->|"observability"| ProvImg["provisioner-docker-scan: build + Trivy CRITICAL (10m)"]
-    Changes -->|"contracts"| Contracts["gitops-and-contracts: ArgoCD, CRs, ShellCheck, uv pytest/mypy/ruff (10m)"]
+    Changes -->|"contracts"| Contracts["gitops-and-contracts: Flux CD v2, CRs, ShellCheck, uv pytest/mypy/ruff (10m)"]
 
     Changes --> Gate["Infra Quality Gates (5m, always)"]
     AL --> Gate
@@ -52,7 +52,7 @@ flowchart LR
 | `docs` | `docs/**`, `*.md`, `**/README.md` | `docs-check` |
 | `charts` | `charts/**` | `helm-lint`, `gitops-and-contracts` |
 | `observability` | `observability/**` | `provisioner-docker-scan`, `gitops-and-contracts` |
-| `provider_{aws,azure,gcp,oci,onprem}` | `providers/<provider>/**` | Adds `<provider>` to `provider_matrix`, enables `gitops-and-contracts` |
+| `provider_{aws,azure,gcp,oci}` | `providers/<provider>/**` | Adds `<provider>` to `provider_matrix`, enables `gitops-and-contracts` |
 | `gitops_airgap` | `gitops/**`, `airgap-bundle/**`, `tests/**`, `scripts/**`, `pyproject.toml`, `uv.lock` | `gitops-and-contracts` |
 
 ---
