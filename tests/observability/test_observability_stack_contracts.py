@@ -308,6 +308,11 @@ def test_observability_deployments_reuse_strategy_helper(template_name: str) -> 
     assert "maxSurge:" not in raw
 
 
+def test_observability_strategy_helper_caps_revision_history_limit() -> None:
+    helpers_tpl = _read_obs_template("_helpers.tpl")
+    assert "revisionHistoryLimit: 3" in helpers_tpl
+
+
 def test_integrena_cell_chart_stays_decoupled_from_observability_platform() -> None:
     cell_templates = {p.name for p in (CHART_DIR / "templates").glob("*.yaml")}
     for forbidden in (

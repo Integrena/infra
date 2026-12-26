@@ -72,7 +72,7 @@ def test_cell_rolling_update_helper_defines_zero_downtime_policy() -> None:
     assert "type: RollingUpdate" in helpers_tpl
     assert "maxUnavailable: 0" in helpers_tpl
     assert "maxSurge: 1" in helpers_tpl
-    assert "revisionHistoryLimit: 5" in helpers_tpl
+    assert "revisionHistoryLimit: 3" in helpers_tpl
 
 
 @pytest.mark.parametrize(

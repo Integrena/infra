@@ -169,7 +169,7 @@ topologySpreadConstraints:
 Shared zero-downtime rollout policy for stateless Utility Cell Deployments.
 */}}
 {{- define "integrena-cell.rollingUpdateSpec" -}}
-revisionHistoryLimit: 5
+revisionHistoryLimit: 3
 strategy:
   type: RollingUpdate
   rollingUpdate:

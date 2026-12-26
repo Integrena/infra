@@ -75,7 +75,7 @@ Shared rollout strategy & revision history policy for observability platform Dep
 Pass "recreate": true for singleton scrapers or local SQLite mode to prevent overlap.
 */}}
 {{- define "integrena-observability.deploymentStrategySpec" -}}
-revisionHistoryLimit: 5
+revisionHistoryLimit: 3
 strategy:
   {{- if .recreate }}
   type: Recreate
