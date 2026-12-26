@@ -164,7 +164,7 @@
       "properties": {
         "temporalAddress": { "type": "string", "minLength": 1 },
         "temporalNamespace": { "type": "string", "minLength": 1 },
-        "kafkaBootstrapServers": { "type": "string", "minLength": 1 },
+        "kafkaBootstrapServers": { "type": "string" },
         "objectStoreScheme": { "type": "string", "enum": ["s3", "azblob", "gcs"] },
         "objectStoreEndpoint": { "type": "string", "minLength": 1 },
         "objectStoreBucket": { "type": "string", "minLength": 1 },
@@ -526,6 +526,7 @@
           "required": ["enabled", "replicaCount", "args", "resources"],
           "properties": {
             "enabled": { "type": "boolean" },
+            "tier": { "type": "string", "enum": ["default", "all"] },
             "replicaCount": { "type": "integer", "minimum": 1 },
             "minAvailable": { "type": "integer", "minimum": 0 },
             "args": {

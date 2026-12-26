@@ -110,3 +110,41 @@ tests:
             annotations:
               summary: "Integrena PostgreSQL maintenance CronJob failed"
               description: "The latest RELEASE-NAME-db-maintenance CronJob run failed for reference-sandbox; inspect logs to prevent unpartitioned overflow or stale ledger growth."
+
+  - it: alerts on single-replica T0 API and consolidated default worker while omitting disabled pools
+    template: observability.yaml
+    values:
+      - ../profiles/t0-starter.yaml
+    set:
+      observability.prometheusRules.enabled: true
+    asserts:
+      - contains:
+          path: spec.groups[0].rules
+          content:
+            alert: IntegrenaApiReadinessDegraded
+            expr: kube_deployment_status_replicas_available{deployment="RELEASE-NAME-api"} < 1
+            for: 2m
+            labels:
+              severity: critical
+              cell_id: "t0-starter-cell"
+              tenancy_mode: "dedicated"
+            annotations:
+              summary: "Integrena Operations API below minAvailable replicas"
+              description: "Available API pods dropped below 1 (check /readyz for Local PDP or PostgreSQL connectivity)."
+      - contains:
+          path: spec.groups[0].rules
+          content:
+            alert: IntegrenaDefaultWorkerDegraded
+            expr: kube_deployment_status_replicas_available{deployment="RELEASE-NAME-default-worker"} < 1
+            for: 2m
+            labels:
+              severity: critical
+              bulkhead: "default"
+              cell_id: "t0-starter-cell"
+              tenancy_mode: "dedicated"
+            annotations:
+              summary: "Integrena default worker pool below minAvailable replicas"
+              description: "Available default worker pods dropped below 1 for t0-starter-cell."
+      - lengthEqual:
+          path: spec.groups[0].rules
+          count: 3

@@ -1,0 +1,107 @@
+# T0 — Starter / Small-Utility Dedicated Profile (< 100K meters · Rural Co-op / Municipal / Pilot)
+# 100% Dedicated Single-Tenant Isolation at ~$120-$220/mo on Cloud ARM64 Pure-K8s (or 1 VM On-Prem / $0 cloud).
+# Aligns 1:1 with docs/sizing-and-cost/cell-tiers-and-oci-cost-model.md.
+#
+# Key FinOps optimizations (zero-migration upgrade path to T1-T4):
+#   - Batch-only mode: Kafka disabled (endpoints.kafkaBootstrapServers: "", workers.stream.enabled: false)
+#   - Consolidated Temporal worker: single pod running --tier all (critical + default + batch + static egress)
+#   - Single-replica workloads with minAvailable: 0 (never blocks single-node upgrades/drains)
+#   - Pair with charts/integrena-observability/profiles/t0-starter.yaml and
+#     gitops/flux/data-services/profiles/t0-starter/{operators,clusters}/
+global:
+  cellId: "t0-starter-cell"
+  tenancyMode: "dedicated"
+  env: "prod"
+
+endpoints:
+  # Batch-only small utility cell: zero Kafka brokers required.
+  kafkaBootstrapServers: ""
+
+database:
+  pool:
+    size: 5
+    maxOverflow: 10
+    recycleSeconds: 1800
+    timeoutSeconds: 30
+    commandTimeoutSeconds: 30
+
+api:
+  autoscalingEnabled: false
+  replicaCount: 1
+  minReplicas: 1
+  maxReplicas: 2
+  minAvailable: 0
+  resources:
+    requests:
+      cpu: "150m"
+      memory: "384Mi"
+      ephemeral-storage: "256Mi"
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+      ephemeral-storage: "512Mi"
+
+web:
+  replicaCount: 1
+  minAvailable: 0
+  resources:
+    requests:
+      cpu: "50m"
+      memory: "64Mi"
+      ephemeral-storage: "64Mi"
+    limits:
+      cpu: "250m"
+      memory: "128Mi"
+      ephemeral-storage: "128Mi"
+
+gateway:
+  enabled: true
+  parentRefs:
+    - name: "integrena-internal-gateway"
+      namespace: "envoy-gateway-system"
+      sectionName: "https"
+  hostnames:
+    - "ops.starter-utility.internal"
+
+workers:
+  stream:
+    enabled: false
+    autoscalingEnabled: false
+    replicaCount: 1
+    minReplicas: 1
+    maxReplicas: 2
+    minAvailable: 0
+  critical:
+    enabled: false
+    autoscalingEnabled: false
+    replicaCount: 1
+    minReplicas: 1
+    maxReplicas: 2
+    minAvailable: 0
+  default:
+    enabled: true
+    tier: "all"
+    replicaCount: 1
+    minAvailable: 0
+    resources:
+      requests:
+        cpu: "500m"
+        memory: "1536Mi"
+        ephemeral-storage: "512Mi"
+      limits:
+        cpu: "2000m"
+        memory: "3Gi"
+        ephemeral-storage: "2Gi"
+  batch:
+    enabled: false
+    replicaCount: 1
+    minAvailable: 0
+  egress: []
+
+optionalComponents:
+  sftpgo:
+    enabled: false
+  polarisIcebergCatalog:
+    enabled: false
+  clickhouseHotSink:
+    enabled: false

@@ -34,8 +34,9 @@ spec:
   groups:
     - name: integrena.cell.sla
       rules:
+        {{- $apiThreshold := max 1 (int .Values.api.minAvailable) }}
         - alert: IntegrenaApiReadinessDegraded
-          expr: kube_deployment_status_replicas_available{deployment="{{ .Release.Name }}-api"} < {{ .Values.api.minAvailable }}
+          expr: kube_deployment_status_replicas_available{deployment="{{ .Release.Name }}-api"} < {{ $apiThreshold }}
           for: 2m
           labels:
             severity: critical
@@ -43,7 +44,7 @@ spec:
             tenancy_mode: {{ .Values.global.tenancyMode | quote }}
           annotations:
             summary: "Integrena Operations API below minAvailable replicas"
-            description: "Available API pods dropped below {{ .Values.api.minAvailable }} (check /readyz for Local PDP or PostgreSQL connectivity)."
+            description: "Available API pods dropped below {{ $apiThreshold }} (check /readyz for Local PDP or PostgreSQL connectivity)."
         {{- $workerAlerts := list
           (dict "name" "stream" "label" "Stream" "cfg" .Values.workers.stream)
           (dict "name" "critical" "label" "Critical" "cfg" .Values.workers.critical)
@@ -51,9 +52,10 @@ spec:
           (dict "name" "batch" "label" "Batch" "cfg" .Values.workers.batch)
         -}}
         {{- range $workerAlerts }}
-        {{- if and .cfg.enabled (gt (int .cfg.minAvailable) 0) }}
+        {{- if .cfg.enabled }}
+        {{- $workerThreshold := max 1 (int .cfg.minAvailable) }}
         - alert: Integrena{{ .label }}WorkerDegraded
-          expr: kube_deployment_status_replicas_available{deployment="{{ $.Release.Name }}-{{ .name }}-worker"} < {{ .cfg.minAvailable }}
+          expr: kube_deployment_status_replicas_available{deployment="{{ $.Release.Name }}-{{ .name }}-worker"} < {{ $workerThreshold }}
           for: 2m
           labels:
             severity: critical
@@ -62,7 +64,7 @@ spec:
             tenancy_mode: {{ $.Values.global.tenancyMode | quote }}
           annotations:
             summary: "Integrena {{ .name }} worker pool below minAvailable replicas"
-            description: "Available {{ .name }} worker pods dropped below {{ .cfg.minAvailable }} for {{ $.Values.global.cellId }}."
+            description: "Available {{ .name }} worker pods dropped below {{ $workerThreshold }} for {{ $.Values.global.cellId }}."
         {{- end }}
         {{- end }}
         {{- range .Values.workers.egress }}

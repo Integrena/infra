@@ -40,9 +40,11 @@ spec:
     - secretKey: root_user_password
       remoteRef:
         key: {{ $o2.remoteKeys.rootUserPassword | quote }}
+    {{- if $isCluster }}
     - secretKey: meta_postgres_dsn
       remoteRef:
         key: {{ $o2.remoteKeys.metaPostgresDsn | quote }}
+    {{- end }}
     - secretKey: s3_access_key
       remoteRef:
         key: {{ $o2.remoteKeys.s3AccessKey | quote }}

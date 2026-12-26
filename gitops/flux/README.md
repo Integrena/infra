@@ -10,6 +10,7 @@
 - `data-services/` — **L2 Pure-Kubernetes Stateful Stack (Optional Modular Switches, `prune: false`):**
   - `operators/` — Restricted-PSS `integrena-platform` namespace, Cosign-verified `OCIRepository` sources, and operator `HelmRelease`s (`openbao`, `cloudnative-pg`, `strimzi-kafka-operator`, `minio-operator`).
   - `clusters/{openbao,postgres,kafka,object-store}/` — 4 independent stateful CR switches (`ClusterSecretStore`, CNPG `Cluster` + PgBouncer `Pooler`, Strimzi KRaft `Kafka` + 6 canonical topics, MinIO WORM `Tenant`). Enable all 4 for Pure-K8s / Air-Gap, cherry-pick for Hybrid, or omit for Cloud Managed RDS/MSK/S3.
+  - `profiles/t0-starter/{operators,clusters}/` — Lean `< 100K`-meter T0 starter overlay (`prune: false`): OpenBao + 1-node CNPG with ESO-backed Barman S3 WAL PITR (`RPO < 5m`), stripping Strimzi Kafka, MinIO, and PgBouncer Pooler.
 - `observability/` — **L4 Independent Per-Cell Monitoring:** Cosign-verified `integrena-observability` `HelmRelease` (OpenObserve + OTel Collector scraping `flux-system:8080/metrics`).
 - `apps/` — **L5 Product Applications (Modular — Ready for Multi-App & SaaS):**
   - `integrena-cell/{base,overlays/{dev,qa,prod}}/` — Single-customer Cell `HelmRelease` with `crds: Skip`, automatic `helm rollback`, real `helm test` (`api-readyz-test`), HPA/KEDA `/spec/replicas` drift ignore, and offline Cosign digest pinning in `prod`.

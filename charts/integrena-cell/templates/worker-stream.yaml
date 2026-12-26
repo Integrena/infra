@@ -1,4 +1,7 @@
 {{- if .Values.workers.stream.enabled }}
+{{- if and (empty (trim .Values.endpoints.kafkaBootstrapServers)) (empty (trim .Values.workers.stream.connection)) }}
+{{- fail "workers.stream.enabled=true requires endpoints.kafkaBootstrapServers (or workers.stream.connection) to be set; disable workers.stream.enabled for batch-only T0 cells" }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:

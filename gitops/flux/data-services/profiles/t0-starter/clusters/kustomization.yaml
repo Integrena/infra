@@ -1,0 +1,20 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# T0 Starter / Small-Utility L2 Stateful Data Instances (reconciled with prune: false!).
+# Composes ONLY OpenBao SecretStore + 1-node CloudNativePG w/ continuous Barman S3 WAL PITR
+# (zero Strimzi Kafka, zero PgBouncer pooler, zero MinIO pods — uses Cloud S3/OCI Object Storage directly).
+# 100% compliant with Kustomize/Flux LoadRestrictionsRootOnly (directory-only base references).
+resources:
+  - ../../../clusters/openbao
+  - ../../../clusters/postgres
+  - backup-external-secret-t0.yaml
+  - scheduled-backup-t0.yaml
+patches:
+  - path: postgres-t0-patch.yaml
+  - patch: |-
+      apiVersion: postgresql.cnpg.io/v1
+      kind: Pooler
+      metadata:
+        name: integrena-pg-pooler-rw
+        namespace: integrena-platform
+      $patch: delete

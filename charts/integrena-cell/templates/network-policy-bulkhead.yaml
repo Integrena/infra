@@ -147,6 +147,7 @@ spec:
       ports:
         - protocol: TCP
           port: {{ .Values.web.service.port }}
+{{- if .Values.workers.stream.enabled }}
 ---
 # 5. Stream bridge bulkhead: Egress ONLY to Kafka, PostgreSQL, Temporal, and OTel (NO S3 or external CIDRs)
 apiVersion: networking.k8s.io/v1
@@ -168,6 +169,8 @@ spec:
     {{- include "integrena-cell.netpol.egress.kafka" . | nindent 4 }}
     {{- include "integrena-cell.netpol.egress.temporal" . | nindent 4 }}
     {{- include "integrena-cell.netpol.egress.otel" . | nindent 4 }}
+{{- end }}
+{{- if .Values.workers.critical.enabled }}
 ---
 # 6. Critical-tier bulkhead: Egress ONLY to PG, Temporal, allowlisted critical external CIDRs (443), and OTel (NO S3)
 apiVersion: networking.k8s.io/v1
@@ -189,6 +192,8 @@ spec:
     {{- include "integrena-cell.netpol.egress.cidrs" (dict "cidrs" .Values.security.criticalExternalCidrs "ports" (list 443)) | nindent 4 }}
     {{- include "integrena-cell.netpol.egress.temporal" . | nindent 4 }}
     {{- include "integrena-cell.netpol.egress.otel" . | nindent 4 }}
+{{- end }}
+{{- if .Values.workers.batch.enabled }}
 ---
 # 7. Batch-tier bulkhead: Egress ONLY to S3/MinIO, Polaris Iceberg, PG, Temporal, OTel (NO external connector access)
 apiVersion: networking.k8s.io/v1
@@ -211,8 +216,11 @@ spec:
     {{- include "integrena-cell.netpol.egress.temporal" . | nindent 4 }}
     {{- include "integrena-cell.netpol.egress.polaris" . | nindent 4 }}
     {{- include "integrena-cell.netpol.egress.otel" . | nindent 4 }}
+{{- end }}
+{{- if .Values.workers.default.enabled }}
 ---
 # 8. Default-tier bulkhead: Egress ONLY to allowlisted external connector CIDRs (443/8443), PG, Temporal, OTel
+#    (In consolidated T0 mode tier=all, also includes objectStore, Polaris, and criticalExternalCidrs)
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -232,6 +240,12 @@ spec:
     {{- include "integrena-cell.netpol.egress.cidrs" (dict "cidrs" .Values.security.egressExternalCidrs "ports" (list 443 8443)) | nindent 4 }}
     {{- include "integrena-cell.netpol.egress.temporal" . | nindent 4 }}
     {{- include "integrena-cell.netpol.egress.otel" . | nindent 4 }}
+    {{- if eq (.Values.workers.default.tier | default "default") "all" }}
+    {{- include "integrena-cell.netpol.egress.objectStore" . | nindent 4 }}
+    {{- include "integrena-cell.netpol.egress.polaris" . | nindent 4 }}
+    {{- include "integrena-cell.netpol.egress.cidrs" (dict "cidrs" .Values.security.criticalExternalCidrs "ports" (list 443)) | nindent 4 }}
+    {{- end }}
+{{- end }}
 ---
 # 9. DB Migrator bulkhead: Egress ONLY to PostgreSQL 5432
 apiVersion: networking.k8s.io/v1
