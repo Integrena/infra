@@ -1,0 +1,15 @@
+# Production Cell Overlay: Strictly pinned immutable OCI digest + offline Cosign verification.
+# Zero ref.semver, zero image-automation controllers.
+apiVersion: source.toolkit.fluxcd.io/v1beta2
+kind: OCIRepository
+metadata:
+  name: integrena-cell-chart
+spec:
+  interval: 10m
+  ref:
+    tag: "0.3.0"
+    digest: "sha256:0000000000000000000000000000000000000000000000000000000000000020"
+  verify:
+    provider: cosign
+    secretRef:
+      name: integrena-cosign-pub

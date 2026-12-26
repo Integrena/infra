@@ -7,8 +7,6 @@ metadata:
     {{- include "integrena-cell.labels" . | nindent 4 }}
     app.kubernetes.io/name: integrena-critical-worker
     integrena.io/bulkhead: critical
-  annotations:
-    argocd.argoproj.io/sync-wave: "1"
 spec:
   {{- if not .Values.workers.critical.autoscalingEnabled }}
   replicas: {{ .Values.workers.critical.replicaCount }}

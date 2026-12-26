@@ -1,0 +1,9 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Composes all 4 Pure-Kubernetes L2 Stateful Data instances (reconciled with prune: false!).
+# For Hybrid deployments (e.g., Cloud RDS/S3 + in-cluster Strimzi Kafka), reference individual switches.
+resources:
+  - ./openbao
+  - ./postgres
+  - ./kafka
+  - ./object-store

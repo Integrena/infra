@@ -76,14 +76,14 @@ variable "eks_node_max_size" {
   default     = 10
 }
 
-variable "argocd_chart_version" {
-  description = "Pinned argo-cd Helm chart version for Per-Customer In-Cluster GitOps."
+variable "flux_chart_version" {
+  description = "Pinned flux2 Helm chart version for Per-Customer In-Cluster GitOps."
   type        = string
-  default     = "7.7.16"
+  default     = "2.15.0"
 }
 
-variable "bootstrap_argocd" {
-  description = "Whether to bootstrap In-Cluster pull-only Argo CD after EKS creation."
+variable "bootstrap_flux" {
+  description = "Whether to bootstrap In-Cluster pull-only Flux CD v2 after EKS creation."
   type        = bool
   default     = false
 }

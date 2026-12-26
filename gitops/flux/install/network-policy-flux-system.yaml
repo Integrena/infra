@@ -1,0 +1,146 @@
+# Default-Deny Zero-Trust NetworkPolicy Bulkhead for flux-system
+# Permits ONLY: cluster DNS, K8s API, intra-NS source:9090 & notification:9090,
+# OTel Collector scrape :8080 from observability, Private OCI/Git egress, and cell-local alert webhook.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: flux-default-deny-all
+  namespace: flux-system
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+    integrena.io/lifecycle-layer: L3-addons
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: flux-allow-dns-and-k8s-api
+  namespace: flux-system
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+    integrena.io/lifecycle-layer: L3-addons
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - ipBlock:
+            cidr: 10.0.0.0/8
+        - ipBlock:
+            cidr: 172.16.0.0/12
+        - ipBlock:
+            cidr: 192.168.0.0/16
+      ports:
+        - protocol: TCP
+          port: 443
+        - protocol: TCP
+          port: 6443
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: flux-allow-intra-namespace-control
+  namespace: flux-system
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+    integrena.io/lifecycle-layer: L3-addons
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values:
+          - source-controller
+          - kustomize-controller
+          - helm-controller
+          - notification-controller
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # source-controller (:9090 artifacts) and notification-controller (:9090 internal event receiver)
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values:
+                  - source-controller
+                  - kustomize-controller
+                  - helm-controller
+                  - notification-controller
+      ports:
+        - protocol: TCP
+          port: 9090
+    # Cell OTel Collector Prometheus scrape (:8080/metrics)
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+      ports:
+        - protocol: TCP
+          port: 8080
+  egress:
+    - to:
+        - podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values:
+                  - source-controller
+                  - notification-controller
+      ports:
+        - protocol: TCP
+          port: 9090
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: flux-allow-source-and-alert-egress
+  namespace: flux-system
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+    integrena.io/lifecycle-layer: L3-addons
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values:
+          - source-controller
+          - notification-controller
+  policyTypes:
+    - Egress
+  egress:
+    # Private OCI registry / internal Git / cell-local alert webhook (override CIDRs per customer VPC/air-gap)
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+        - ipBlock:
+            cidr: 10.0.0.0/8
+        - ipBlock:
+            cidr: 172.16.0.0/12
+        - ipBlock:
+            cidr: 192.168.0.0/16
+      ports:
+        - protocol: TCP
+          port: 443
+        - protocol: TCP
+          port: 5080
+        - protocol: TCP
+          port: 22

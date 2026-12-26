@@ -17,23 +17,14 @@ automountServiceAccountToken: false
 apiVersion: batch/v1
 kind: Job
 metadata:
-  {{- if $prov.useArgoPostSyncHook }}
-  name: {{ .Release.Name }}-obs-provisioner
-  {{- else }}
   name: {{ .Release.Name }}-obs-provisioner-{{ .Release.Revision }}
-  {{- end }}
   labels:
     {{- include "integrena-observability.labels" . | nindent 4 }}
     app.kubernetes.io/name: integrena-obs-provisioner
     integrena.io/bulkhead: observability
   annotations:
-    {{- if $prov.useArgoPostSyncHook }}
-    argocd.argoproj.io/hook: PostSync
-    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
-    {{- else }}
     "helm.sh/hook": post-install,post-upgrade
     "helm.sh/hook-delete-policy": before-hook-creation
-    {{- end }}
 spec:
   backoffLimit: {{ $prov.backoffLimit }}
   activeDeadlineSeconds: {{ $prov.activeDeadlineSeconds }}

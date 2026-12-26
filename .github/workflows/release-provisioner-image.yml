@@ -18,7 +18,7 @@ env:
   OCI_REGISTRY: ghcr.io
   COSIGN_OIDC_ISSUER: https://token.actions.githubusercontent.com
   IMAGE_NAME: integrena-observability-provisioner
-  DOCKERFILE_PATH: observability/Dockerfile
+  DOCKERFILE_PATH: observability/provisioner/Dockerfile
   REQUIRED_CI_CHECK: Infra Quality Gates
 
 concurrency:

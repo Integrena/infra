@@ -68,6 +68,10 @@ spec:
             matchLabels:
               {{- toYaml .Values.security.observabilityNamespaceSelector | nindent 14 }}
         {{- end }}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: integrena-api-smoke-test
+              app.kubernetes.io/instance: {{ .Release.Name }}
       ports:
         - protocol: TCP
           port: {{ .Values.api.service.port }}
@@ -88,6 +92,31 @@ spec:
     {{- include "integrena-cell.netpol.egress.temporal" . | nindent 4 }}
     {{- include "integrena-cell.netpol.egress.polaris" . | nindent 4 }}
     {{- include "integrena-cell.netpol.egress.otel" . | nindent 4 }}
+---
+# 3b. Smoke-test bulkhead: Helm test pod may ONLY call cell API /readyz (plus cluster DNS)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-bulkhead-smoke-test
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    integrena.io/bulkhead: smoke-test
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: integrena-api-smoke-test
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: integrena-api
+              app.kubernetes.io/instance: {{ .Release.Name }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.api.service.port }}
 ---
 # 4. Web UI bulkhead: Ingress ONLY from internal ingress controller; ZERO application egress
 apiVersion: networking.k8s.io/v1

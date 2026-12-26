@@ -41,7 +41,7 @@ updates:
           - "*"
 
   - package-ecosystem: docker
-    directory: /observability
+    directory: /observability/provisioner
     target-branch: development
     schedule:
       interval: weekly
@@ -74,7 +74,6 @@ updates:
       - /providers/gcp/data
       - /providers/oci/foundation
       - /providers/oci/data
-      - /providers/onprem
     target-branch: development
     schedule:
       interval: weekly

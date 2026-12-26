@@ -1,0 +1,361 @@
+# Least-Privilege Per-Layer Flux Reconciler ServiceAccounts & RBAC
+# Zero cluster-admin God controller; L5 flux-cell-reconciler is strictly namespace-scoped.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: flux-restricted-noop
+  namespace: flux-system
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+    integrena.io/lifecycle-layer: L3-addons
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: flux-addons-reconciler
+  namespace: flux-system
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+    integrena.io/lifecycle-layer: L3-addons
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: flux-addons-reconciler
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+    integrena.io/lifecycle-layer: L3-addons
+rules:
+  # Scoped strictly to L3 platform add-on APIs and CRDs — ZERO access to secrets in integrena-* app namespaces.
+  - apiGroups: ["apiextensions.k8s.io"]
+    resources: ["customresourcedefinitions"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: ["", "apps", "batch", "policy", "networking.k8s.io", "rbac.authorization.k8s.io", "admissionregistration.k8s.io"]
+    resources: ["namespaces", "configmaps", "serviceaccounts", "services", "pods", "events", "deployments", "replicasets", "daemonsets", "statefulsets", "jobs", "cronjobs", "poddisruptionbudgets", "networkpolicies", "roles", "rolebindings", "clusterroles", "clusterrolebindings", "validatingwebhookconfigurations", "mutatingwebhookconfigurations"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["cert-manager.io", "external-secrets.io", "kyverno.io", "velero.io", "keda.sh", "gateway.networking.k8s.io", "aquasecurity.github.io", "source.toolkit.fluxcd.io", "helm.toolkit.fluxcd.io", "kustomize.toolkit.fluxcd.io", "notification.toolkit.fluxcd.io"]
+    resources: ["*"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: flux-addons-reconciler
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+    integrena.io/lifecycle-layer: L3-addons
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: flux-addons-reconciler
+subjects:
+  - kind: ServiceAccount
+    name: flux-addons-reconciler
+    namespace: flux-system
+---
+# L2 Pure-Kubernetes Data Services Reconciler: scoped to integrena-platform + data operator CRDs
+# (OpenBao, CloudNativePG, Strimzi Kafka, MinIO) — ZERO access to secrets in integrena-* app namespaces.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: flux-data-reconciler
+  namespace: flux-system
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+    integrena.io/lifecycle-layer: L2-data-services
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: flux-data-reconciler
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+    integrena.io/lifecycle-layer: L2-data-services
+rules:
+  - apiGroups: ["apiextensions.k8s.io"]
+    resources: ["customresourcedefinitions"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    resourceNames: ["integrena-platform"]
+    verbs: ["get", "list", "watch", "update", "patch"]
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    verbs: ["create"]
+  - apiGroups: ["rbac.authorization.k8s.io", "admissionregistration.k8s.io"]
+    resources: ["clusterroles", "clusterrolebindings", "validatingwebhookconfigurations", "mutatingwebhookconfigurations"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["external-secrets.io"]
+    resources: ["clustersecretstores"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["postgresql.cnpg.io", "kafka.strimzi.io", "minio.min.io", "source.toolkit.fluxcd.io", "helm.toolkit.fluxcd.io"]
+    resources: ["*"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: flux-data-reconciler
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+    integrena.io/lifecycle-layer: L2-data-services
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: flux-data-reconciler
+subjects:
+  - kind: ServiceAccount
+    name: flux-data-reconciler
+    namespace: flux-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: flux-data-reconciler
+  namespace: integrena-platform
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+    integrena.io/lifecycle-layer: L2-data-services
+rules:
+  - apiGroups: ["", "apps", "batch", "policy", "networking.k8s.io", "rbac.authorization.k8s.io"]
+    resources: ["configmaps", "secrets", "serviceaccounts", "services", "pods", "events", "persistentvolumeclaims", "deployments", "replicasets", "statefulsets", "jobs", "poddisruptionbudgets", "networkpolicies", "roles", "rolebindings"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: flux-data-reconciler
+  namespace: integrena-platform
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+    integrena.io/lifecycle-layer: L2-data-services
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: flux-data-reconciler
+subjects:
+  - kind: ServiceAccount
+    name: flux-data-reconciler
+    namespace: flux-system
+---
+# Namespace-scoped Helm v3 release-storage RBAC inside flux-system ONLY.
+# Grants L3 flux-addons-reconciler & L2 flux-data-reconciler permission to persist
+# sh.helm.release.v1.* Secrets in storageNamespace: flux-system without granting
+# cluster-wide Secret access across integrena-* application namespaces.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: flux-helm-storage-reconcilers
+  namespace: flux-system
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+    integrena.io/lifecycle-layer: L3-addons
+rules:
+  - apiGroups: [""]
+    resources: ["secrets", "configmaps"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: flux-helm-storage-reconcilers
+  namespace: flux-system
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+    integrena.io/lifecycle-layer: L3-addons
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: flux-helm-storage-reconcilers
+subjects:
+  - kind: ServiceAccount
+    name: flux-addons-reconciler
+    namespace: flux-system
+  - kind: ServiceAccount
+    name: flux-data-reconciler
+    namespace: flux-system
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: flux-observability-reconciler
+  namespace: flux-system
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+    integrena.io/lifecycle-layer: L3-addons
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: flux-observability-reconciler
+  namespace: observability
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+    integrena.io/lifecycle-layer: L3-addons
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: flux-observability-reconciler
+  namespace: observability
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+    integrena.io/lifecycle-layer: L3-addons
+rules:
+  - apiGroups: ["", "apps", "batch", "policy", "networking.k8s.io", "external-secrets.io", "source.toolkit.fluxcd.io", "helm.toolkit.fluxcd.io"]
+    resources: ["configmaps", "secrets", "serviceaccounts", "services", "pods", "pods/log", "events", "persistentvolumeclaims", "deployments", "replicasets", "daemonsets", "statefulsets", "jobs", "poddisruptionbudgets", "networkpolicies", "ingresses", "externalsecrets", "ocirepositories", "helmreleases"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: flux-observability-cluster-rbac
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+    integrena.io/lifecycle-layer: L3-addons
+rules:
+  # Permits charts/integrena-observability to reconcile its read-only kube-state-metrics & OTel ClusterRoles
+  # WITHOUT bind/escalate verbs (zero privilege escalation; zero cluster-wide secrets or write access).
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["clusterroles", "clusterrolebindings"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["endpoints", "events", "limitranges", "namespaces", "nodes", "nodes/stats", "persistentvolumeclaims", "persistentvolumes", "pods", "replicationcontrollers", "resourcequotas", "services"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["events.k8s.io"]
+    resources: ["events"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["daemonsets", "deployments", "replicasets", "statefulsets"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["batch"]
+    resources: ["cronjobs", "jobs"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["autoscaling"]
+    resources: ["horizontalpodautoscalers"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["policy"]
+    resources: ["poddisruptionbudgets"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses", "networkpolicies"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["storage.k8s.io"]
+    resources: ["storageclasses", "volumeattachments"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["certificates.k8s.io"]
+    resources: ["certificatesigningrequests"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apiextensions.k8s.io"]
+    resources: ["customresourcedefinitions"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["kustomize.toolkit.fluxcd.io"]
+    resources: ["kustomizations"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["helm.toolkit.fluxcd.io"]
+    resources: ["helmreleases"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["source.toolkit.fluxcd.io"]
+    resources: ["ocirepositories", "gitrepositories"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: flux-observability-cluster-rbac
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+    integrena.io/lifecycle-layer: L3-addons
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: flux-observability-cluster-rbac
+subjects:
+  - kind: ServiceAccount
+    name: flux-observability-reconciler
+    namespace: flux-system
+  - kind: ServiceAccount
+    name: flux-observability-reconciler
+    namespace: observability
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: flux-observability-reconciler
+  namespace: observability
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+    integrena.io/lifecycle-layer: L3-addons
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: flux-observability-reconciler
+subjects:
+  - kind: ServiceAccount
+    name: flux-observability-reconciler
+    namespace: flux-system
+  - kind: ServiceAccount
+    name: flux-observability-reconciler
+    namespace: observability
+---
+# L5 Cell Reconciler: STRICTLY namespace-scoped to integrena-prod (ZERO ClusterRoleBinding, ZERO CRD mutations)
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: flux-cell-reconciler
+  namespace: flux-system
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+    integrena.io/lifecycle-layer: L5-cell
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: flux-cell-reconciler
+  namespace: integrena-prod
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+    integrena.io/lifecycle-layer: L5-cell
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: flux-cell-reconciler
+  namespace: integrena-prod
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+    integrena.io/lifecycle-layer: L5-cell
+rules:
+  - apiGroups: ["", "apps", "batch", "autoscaling", "policy", "networking.k8s.io", "gateway.networking.k8s.io", "external-secrets.io", "keda.sh", "monitoring.coreos.com", "source.toolkit.fluxcd.io", "helm.toolkit.fluxcd.io"]
+    resources: ["configmaps", "secrets", "serviceaccounts", "services", "pods", "pods/log", "events", "persistentvolumeclaims", "deployments", "replicasets", "jobs", "cronjobs", "horizontalpodautoscalers", "poddisruptionbudgets", "networkpolicies", "ingresses", "httproutes", "externalsecrets", "scaledobjects", "servicemonitors", "prometheusrules", "ocirepositories", "helmreleases"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: flux-cell-reconciler
+  namespace: integrena-prod
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+    integrena.io/lifecycle-layer: L5-cell
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: flux-cell-reconciler
+subjects:
+  - kind: ServiceAccount
+    name: flux-cell-reconciler
+    namespace: flux-system
+  - kind: ServiceAccount
+    name: flux-cell-reconciler
+    namespace: integrena-prod

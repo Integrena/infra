@@ -1,0 +1,156 @@
+# Same-Namespace Flux CD v2 Reconciliation DAG inside flux-system
+# 100% compatible with --no-cross-namespace-refs=true: all dependsOn edges remain inside flux-system.
+# Supports Mode B (100% Pure OCI zero-Git air-gap) out of the box via Cosign-verified OCIRepository.
+#
+# Deployment Mode Toggle:
+#   - Pure-K8s (AWS/GCP/Azure/OCI Pure-K8s & Private DC): keep cell-data-operators & cell-data-clusters active
+#   - Cloud Managed (AWS/GCP/Azure/OCI Managed RDS/MSK/S3): omit cell-data-operators & cell-data-clusters
+#   - Hybrid (e.g., Cloud RDS/S3 + in-cluster Strimzi Kafka): point cell-data-clusters at individual switches
+apiVersion: source.toolkit.fluxcd.io/v1beta2
+kind: OCIRepository
+metadata:
+  name: cell-prod-config
+  namespace: flux-system
+  labels:
+    app.kubernetes.io/part-of: integrena-platform
+    integrena.io/env: prod
+spec:
+  interval: 10m
+  url: oci://registry.internal.cell.local/integrena/config/cell-prod
+  ref:
+    tag: "0.3.0"
+    digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  secretRef:
+    name: private-oci-pull-secret
+  verify:
+    provider: cosign
+    secretRef:
+      name: integrena-cosign-pub
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: infrastructure-addons
+  namespace: flux-system
+  labels:
+    integrena.io/lifecycle-layer: L3-addons
+spec:
+  serviceAccountName: flux-addons-reconciler
+  interval: 10m
+  timeout: 15m
+  wait: true
+  prune: true
+  sourceRef:
+    kind: OCIRepository
+    name: cell-prod-config
+  path: ./gitops/flux/infrastructure
+---
+# Optional L2 Pure-Kubernetes Data Operators (OpenBao, CNPG, Strimzi, MinIO)
+# CRITICAL: prune: false prevents accidental Git deletions from wiping stateful operators.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: cell-data-operators
+  namespace: flux-system
+  labels:
+    integrena.io/lifecycle-layer: L2-data-services
+spec:
+  serviceAccountName: flux-data-reconciler
+  interval: 10m
+  timeout: 15m
+  wait: true
+  prune: false
+  dependsOn:
+    - name: infrastructure-addons
+  sourceRef:
+    kind: OCIRepository
+    name: cell-prod-config
+  path: ./gitops/flux/data-services/operators
+---
+# Optional L2 Pure-Kubernetes Data Instances (CNPG Cluster+Pooler, Strimzi Kafka, MinIO WORM, OpenBao SecretStore)
+# CRITICAL: prune: false guarantees a Git mistake can NEVER delete production databases or WORM buckets.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: cell-data-clusters
+  namespace: flux-system
+  labels:
+    integrena.io/lifecycle-layer: L2-data-services
+spec:
+  serviceAccountName: flux-data-reconciler
+  interval: 10m
+  timeout: 15m
+  wait: true
+  prune: false
+  dependsOn:
+    - name: infrastructure-addons
+    - name: cell-data-operators
+  sourceRef:
+    kind: OCIRepository
+    name: cell-prod-config
+  path: ./gitops/flux/data-services/clusters
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: cell-observability
+  namespace: flux-system
+  labels:
+    integrena.io/lifecycle-layer: L3-addons
+spec:
+  serviceAccountName: flux-observability-reconciler
+  targetNamespace: observability
+  interval: 10m
+  timeout: 15m
+  wait: true
+  prune: true
+  dependsOn:
+    - name: infrastructure-addons
+  sourceRef:
+    kind: OCIRepository
+    name: cell-prod-config
+  path: ./gitops/flux/observability
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: cell-notifications
+  namespace: flux-system
+  labels:
+    integrena.io/lifecycle-layer: L6-ops
+spec:
+  serviceAccountName: flux-addons-reconciler
+  interval: 10m
+  timeout: 5m
+  wait: true
+  prune: true
+  dependsOn:
+    - name: infrastructure-addons
+  sourceRef:
+    kind: OCIRepository
+    name: cell-prod-config
+  path: ./gitops/flux/notifications
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: cell-prod
+  namespace: flux-system
+  labels:
+    integrena.io/env: prod
+    integrena.io/lifecycle-layer: L5-cell
+spec:
+  serviceAccountName: flux-cell-reconciler
+  targetNamespace: integrena-prod
+  interval: 10m
+  timeout: 15m
+  wait: true
+  prune: true
+  dependsOn:
+    - name: infrastructure-addons
+    - name: cell-data-clusters
+    - name: cell-observability
+  sourceRef:
+    kind: OCIRepository
+    name: cell-prod-config
+  path: ./gitops/flux/apps/integrena-cell/overlays/prod

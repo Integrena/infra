@@ -10,11 +10,10 @@ metadata:
   labels:
     {{- include "integrena-cell.labels" . | nindent 4 }}
     integrena.io/bulkhead: ops-cockpit
+  {{- with .Values.ingress.annotations }}
   annotations:
-    argocd.argoproj.io/sync-wave: "3"
-    {{- with .Values.ingress.annotations }}
     {{- toYaml . | nindent 4 }}
-    {{- end }}
+  {{- end }}
 spec:
   {{- if .Values.ingress.className }}
   ingressClassName: {{ .Values.ingress.className | quote }}

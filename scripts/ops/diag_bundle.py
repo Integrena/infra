@@ -2,11 +2,11 @@
 
 Captures structured root-cause context (Warning Kubernetes events, CrashLoopBackOff / OOMKilled
 pods with previous container tail logs, Node DiskPressure/MemoryPressure conditions, PVC status,
-cert-manager Certificate readiness, and Argo CD Application health) into a single secret-scrubbed
-JSON bundle that never phones home to any external SaaS or public LLM API.
+cert-manager Certificate readiness, and Flux CD v2 HelmRelease/Kustomization/OCI health) into a
+single secret-scrubbed JSON bundle that never phones home to any external SaaS or public LLM API.
 
 Usage:
-    uv run --no-project python scripts/ops/diag_bundle.py \
+    uv run --no-sync python -m scripts.ops.diag_bundle \
         --namespace integrena-cell \
         --platform-namespace integrena-platform \
         --output /tmp/integrena-diag-bundle.json
@@ -28,6 +28,7 @@ from scripts.ops._collectors import (
     collect_unhealthy_pods,
     collect_warning_events,
 )
+from scripts.ops._flux_collector import collect_flux_resources
 from scripts.ops._kubectl import (
     DEFAULT_LOG_TAIL_LINES,
     CommandResult,
@@ -38,10 +39,9 @@ from scripts.ops._kubectl import (
 )
 from scripts.ops._scrubbing import REDACTED_MARKER, scrub_mapping, scrub_text
 
-SCHEMA_VERSION = "1.0.0"
+SCHEMA_VERSION = "2.0.0"
 CERT_MANAGER_CRD = "certificates.cert-manager.io"
-ARGOCD_APPLICATION_CRD = "applications.argoproj.io"
-ARGOCD_NAMESPACE = "argocd"
+FLUX_NAMESPACE = "flux-system"
 EXIT_COLLECTION_ERROR = 2
 
 UtcClock = Callable[[], datetime]
@@ -106,8 +106,12 @@ def collect_diagnostic_bundle(
         collection_errors=collection_errors,
     )
     certificates = collect_optional_crd_status(effective_runner, CERT_MANAGER_CRD, unique_namespaces, context=context)
-    argocd_apps = collect_optional_crd_status(
-        effective_runner, ARGOCD_APPLICATION_CRD, [ARGOCD_NAMESPACE], context=context
+    flux_namespaces = list(dict.fromkeys([FLUX_NAMESPACE, *unique_namespaces]))
+    flux_resources = collect_flux_resources(
+        effective_runner,
+        flux_namespaces,
+        context=context,
+        findings=findings,
     )
 
     raw_bundle: dict[str, object] = {
@@ -128,7 +132,7 @@ def collect_diagnostic_bundle(
         "events": events,
         "pvcs": pvcs,
         "certificates": certificates,
-        "argocdApplications": argocd_apps,
+        "fluxResources": flux_resources,
     }
     return scrub_mapping(raw_bundle)
 

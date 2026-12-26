@@ -14,7 +14,7 @@ OBS_CHART_DIR = REPO_ROOT / "charts" / "integrena-observability"
 PROVIDERS_DIR = REPO_ROOT / "providers"
 ADDONS_DIR = REPO_ROOT / "addons"
 TERRAGRUNT_DIR = REPO_ROOT / "terragrunt"
-ARGOCD_DIR = REPO_ROOT / "gitops" / "argocd"
+FLUX_DIR = REPO_ROOT / "gitops" / "flux"
 AIRGAP_DIR = REPO_ROOT / "airgap-bundle"
 
 

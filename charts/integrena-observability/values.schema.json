@@ -96,6 +96,7 @@
         "ingressNamespaceSelector": { "$ref": "#/definitions/labelSelector" },
         "platformNamespaceSelector": { "$ref": "#/definitions/labelSelector" },
         "cellNamespaceSelector": { "$ref": "#/definitions/labelSelector" },
+        "gitopsNamespaceSelector": { "$ref": "#/definitions/labelSelector" },
         "databaseEgressCidrs": { "$ref": "#/definitions/cidrList" },
         "objectStoreEgressCidrs": { "$ref": "#/definitions/cidrList" },
         "oidcEgressCidrs": { "$ref": "#/definitions/cidrList" }
@@ -192,6 +193,8 @@
         "basicAuthSecretName": { "type": "string", "minLength": 1 },
         "basicAuthRemoteKey": { "type": "string", "minLength": 1 },
         "enableKubernetesMetrics": { "type": "boolean" },
+        "enableFluxMetrics": { "type": "boolean" },
+        "fluxNamespace": { "type": "string", "minLength": 1 },
         "kubernetesApiEgressCidrs": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
         "scrapeTargets": {
           "type": "array",
@@ -231,6 +234,7 @@
       "properties": {
         "enabled": { "type": "boolean" },
         "externalEndpoint": { "type": "string" },
+        "enableFluxCustomResourceMetrics": { "type": "boolean" },
         "image": { "$ref": "#/definitions/imageSpec" },
         "resources": { "$ref": "#/definitions/resourceSpec" }
       }
@@ -275,10 +279,9 @@
     "provisioner": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["enabled", "useArgoPostSyncHook", "backoffLimit", "activeDeadlineSeconds", "ttlSecondsAfterFinished", "image", "command", "org", "resources"],
+      "required": ["enabled", "backoffLimit", "activeDeadlineSeconds", "ttlSecondsAfterFinished", "image", "command", "org", "resources"],
       "properties": {
         "enabled": { "type": "boolean" },
-        "useArgoPostSyncHook": { "type": "boolean" },
         "backoffLimit": { "type": "integer", "minimum": 1 },
         "activeDeadlineSeconds": { "type": "integer", "minimum": 30 },
         "ttlSecondsAfterFinished": { "type": "integer", "minimum": 0 },

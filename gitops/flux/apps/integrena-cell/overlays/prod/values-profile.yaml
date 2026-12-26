@@ -1,0 +1,8 @@
+# T2-Mid Production Profile Defaults (override with t1/t2/t3/t4 profile per customer tier)
+api:
+  replicaCount: 2
+  autoscalingEnabled: true
+  minReplicas: 2
+  maxReplicas: 10
+web:
+  replicaCount: 2

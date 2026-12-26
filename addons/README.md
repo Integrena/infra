@@ -2,18 +2,19 @@
 
 All cluster-scoped controllers, admission policies, and DR schedules live strictly in this directory — **never inside `charts/integrena-cell/`**. This preserves the RBAC boundary between:
 
-- **L3 Cluster Add-Ons (Cluster-Admin / Utility IT Approved):** `addons/{security,autoscaling,backup,operations}/`
-- **L5 Cell Workloads (`charts/integrena-cell/`):** Strictly namespace-scoped, standard Kubernetes APIs only.
+- **L3 Cluster Add-Ons (Cluster-Admin / Utility IT Approved, reconciled via `flux-addons-reconciler`):** `addons/{security,networking,autoscaling,backup,operations}/`
+- **L5 Cell Workloads (`charts/integrena-cell/`, reconciled via namespace-scoped `flux-cell-reconciler`):** Strictly namespace-scoped, standard Kubernetes APIs only.
 
-## Functional Directory Layout
+## Functional Directory Layout (100% Parity with `catalog.yaml`)
 
 | Path | Function |
 | :--- | :--- |
-| `catalog.yaml` | Declarative T1–T4 enablement matrix consumed by per-utility Argo CD `ApplicationSet` |
-| `security/kyverno/verify-signed-images.yaml` | Offline-native Cosign public-key verification (zero outbound Rekor calls) |
-| `security/kyverno/enforce-restricted-pss.yaml` | NERC-CIP Restricted Pod Security Standards & immutable tag enforcement across all container types |
-| `security/cert-manager/cluster-issuers.yaml` | Air-gap-native `ClusterIssuer` templates (OpenBao/Vault PKI & Utility Private CA) + Ops Cockpit TLS `Certificate` |
-| `security/trivy-operator/values.yaml` | Continuous in-cluster CVE & CIS scanner configured for Restricted PSS and offline CVE DB mirrors |
-| `autoscaling/keda/values.yaml` | Hardened Restricted-PSS Helm values for Kafka lag & queue autoscaling |
-| `backup/velero/values.yaml` & `schedule-cell-dr.yaml` | Scheduled Kubernetes object & non-DB PVC DR backup to local S3-compatible storage (excludes live Postgres/Kafka volumes backed by PITR/replication) |
-| `operations/headlamp/values.yaml` | CNCF Headlamp Day-2 Kubernetes & Trivy cluster explorer with Restricted PSS, ESO-managed OIDC RBAC pass-through, and zero shared cluster-admin ServiceAccount |
+| `catalog.yaml` | Declarative T1–T4 enablement matrix in `namespace: flux-system` (`flux: true` across all tiers) |
+| `security/kyverno/` | `values.yaml`, offline Cosign `verify-signed-images.yaml` (zero Rekor), and `enforce-restricted-pss.yaml` |
+| `security/cert-manager/` | `values.yaml` + air-gap-native `cluster-issuers.yaml` (OpenBao/Vault PKI & Cell Private CA) |
+| `security/external-secrets/` | Hardened Restricted-PSS `values.yaml` for External Secrets Operator |
+| `security/trivy-operator/` | Continuous in-cluster CVE & CIS scanner `values.yaml` (Restricted PSS + offline CVE DB mirror) |
+| `networking/gateway-api/` | Hardened Restricted-PSS `values.yaml` for Kubernetes Gateway API controller (Envoy Gateway default) |
+| `autoscaling/keda/` | Hardened Restricted-PSS `values.yaml` for Kafka lag & queue autoscaling |
+| `backup/velero/` | `values.yaml` & `schedule-cell-dr.yaml` backing up `integrena-prod`, `observability`, `flux-system`, `cert-manager` (excludes PITR/Kafka volumes) |
+| `operations/headlamp/` | CNCF Headlamp Day-2 UI with offline-baked official Flux plugin (`@headlamp-k8s/flux`), ESO-managed OIDC RBAC pass-through, and zero `cluster-admin` |

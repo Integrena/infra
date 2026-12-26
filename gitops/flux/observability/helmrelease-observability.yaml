@@ -1,0 +1,38 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: integrena-observability
+  namespace: observability
+  labels:
+    integrena.io/lifecycle-layer: L3-addons
+spec:
+  serviceAccountName: flux-observability-reconciler
+  interval: 10m
+  timeout: 15m
+  maxHistory: 10
+  chartRef:
+    kind: OCIRepository
+    name: integrena-observability-chart
+  install:
+    createNamespace: false
+    crds: Skip
+    remediation:
+      retries: 3
+  upgrade:
+    crds: Skip
+    cleanupOnFail: true
+    preserveValues: false
+    remediation:
+      retries: 3
+      strategy: rollback
+      remediateLastFailure: true
+  rollback:
+    timeout: 10m
+    cleanupOnFail: true
+    recreate: false
+  driftDetection:
+    mode: enabled
+  valuesFrom:
+    - kind: ConfigMap
+      name: integrena-observability-values
+      valuesKey: values.yaml

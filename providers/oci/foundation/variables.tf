@@ -147,14 +147,14 @@ variable "oke_node_image_id" {
   }
 }
 
-variable "argocd_chart_version" {
-  description = "Pinned argo-cd Helm chart version for Per-Customer In-Cluster GitOps."
+variable "flux_chart_version" {
+  description = "Pinned flux2 Helm chart version for Per-Customer In-Cluster GitOps."
   type        = string
-  default     = "7.7.16"
+  default     = "2.15.0"
 }
 
-variable "bootstrap_argocd" {
-  description = "Whether to bootstrap In-Cluster pull-only Argo CD after OKE creation."
+variable "bootstrap_flux" {
+  description = "Whether to bootstrap In-Cluster pull-only Flux CD v2 after OKE creation."
   type        = bool
   default     = false
 }

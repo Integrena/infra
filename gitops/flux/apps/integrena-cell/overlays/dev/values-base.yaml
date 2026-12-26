@@ -1,0 +1,5 @@
+# Cell Base Values Template (replace endpoints & registry per customer cell)
+global:
+  cellId: "reference-sandbox"
+  tenancyMode: "dedicated"
+  airgapMirrorRegistry: "registry.internal.cell.local/integrena"

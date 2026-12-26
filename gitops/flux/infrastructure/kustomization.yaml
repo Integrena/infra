@@ -1,0 +1,34 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: flux-system
+resources:
+  - sources-addons.yaml
+  - release-cert-manager.yaml
+  - release-external-secrets.yaml
+  - release-kyverno.yaml
+  - release-gateway-api.yaml
+  - release-headlamp.yaml
+  - release-velero.yaml
+configMapGenerator:
+  - name: addon-cert-manager-values
+    files:
+      - values.yaml=values/cert-manager.yaml
+  - name: addon-external-secrets-values
+    files:
+      - values.yaml=values/external-secrets.yaml
+  - name: addon-kyverno-values
+    files:
+      - values.yaml=values/kyverno.yaml
+  - name: addon-gateway-api-values
+    files:
+      - values.yaml=values/gateway-api.yaml
+  - name: addon-headlamp-values
+    files:
+      - values.yaml=values/headlamp.yaml
+  - name: addon-velero-values
+    files:
+      - values.yaml=values/velero.yaml
+generatorOptions:
+  immutable: true
+configurations:
+  - kustomizeconfig.yaml

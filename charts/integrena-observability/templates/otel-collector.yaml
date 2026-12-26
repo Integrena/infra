@@ -64,8 +64,6 @@ metadata:
   labels:
     {{- include "integrena-observability.labels" . | nindent 4 }}
     integrena.io/secret-scope: observability
-  annotations:
-    argocd.argoproj.io/sync-wave: "-2"
 spec:
   refreshInterval: {{ .Values.externalSecrets.refreshInterval | quote }}
   secretStoreRef:
@@ -267,6 +265,15 @@ spec:
         - ipBlock:
             cidr: {{ . | quote }}
         {{- end }}
+      ports:
+        - protocol: TCP
+          port: 8080
+    {{- end }}
+    {{- if $otel.enableFluxMetrics }}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              {{- toYaml .Values.security.gitopsNamespaceSelector | nindent 14 }}
       ports:
         - protocol: TCP
           port: 8080

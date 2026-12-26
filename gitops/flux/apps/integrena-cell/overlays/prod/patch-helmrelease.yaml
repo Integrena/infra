@@ -1,0 +1,17 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: integrena-cell
+  labels:
+    integrena.io/env: prod
+spec:
+  interval: 10m
+  test:
+    enable: true
+    ignoreFailures: false
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+      strategy: rollback
+      remediateLastFailure: true

@@ -206,7 +206,7 @@ tests:
           of: NetworkPolicy
         documentIndex: 2
 
-  - it: renders kube-state-metrics with Restricted PSS, zero secrets RBAC, and strict NetworkPolicy
+  - it: renders kube-state-metrics with Restricted PSS, Flux CRS ConfigMap, zero secrets RBAC, and strict NetworkPolicy
     template: kube-state-metrics.yaml
     set:
       kubeStateMetrics.enabled: true
@@ -219,23 +219,34 @@ tests:
           content: secrets
         documentIndex: 1
       - isKind:
+          of: ConfigMap
+        documentIndex: 2
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-ksm-flux-crs
+        documentIndex: 2
+      - isKind:
           of: Deployment
-        documentIndex: 3
+        documentIndex: 4
       - equal:
           path: spec.strategy.type
           value: Recreate
-        documentIndex: 3
+        documentIndex: 4
       - equal:
           path: spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
           value: true
-        documentIndex: 3
+        documentIndex: 4
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: "--custom-resource-state-config-file=/etc/ksm/flux-crs-config.yaml"
+        documentIndex: 4
       - isKind:
           of: NetworkPolicy
-        documentIndex: 5
+        documentIndex: 6
       - equal:
           path: spec.ingress[0].ports[0].port
           value: 8080
-        documentIndex: 5
+        documentIndex: 6
 
   - it: renders OAuth2 Proxy with reverse-proxy flag, OIDC group claim, and TLS-only Ingress
     template: oauth2-proxy.yaml
@@ -275,7 +286,7 @@ tests:
           value: "integrena-obs-tls"
         documentIndex: 5
 
-  - it: renders Provisioner as ArgoCD PostSync Job with Restricted PSS and zero-trust NetworkPolicy
+  - it: renders Provisioner as native Helm post-install/post-upgrade Job with Restricted PSS and zero-trust NetworkPolicy
     template: provisioner-job.yaml
     set:
       provisioner.enabled: true
@@ -287,8 +298,12 @@ tests:
           of: Job
         documentIndex: 1
       - equal:
-          path: metadata.annotations["argocd.argoproj.io/hook"]
-          value: PostSync
+          path: metadata.annotations["helm.sh/hook"]
+          value: post-install,post-upgrade
+        documentIndex: 1
+      - equal:
+          path: metadata.annotations["helm.sh/hook-delete-policy"]
+          value: before-hook-creation
         documentIndex: 1
       - equal:
           path: spec.template.spec.automountServiceAccountToken

@@ -18,7 +18,9 @@ PHASE_RUNNING = "Running"
 PHASE_SUCCEEDED = "Succeeded"
 PVC_PHASE_BOUND = "Bound"
 CONDITION_READY = "Ready"
+CONDITION_SOURCE_VERIFIED = "SourceVerified"
 CONDITION_TRUE = "True"
+CONDITION_FALSE = "False"
 REASON_CRASH_LOOP = "CrashLoopBackOff"
 REASON_OOM_KILLED = "OOMKilled"
 
@@ -47,6 +49,9 @@ class FindingCategory(StrEnum):
     NODE_NOT_READY = "node-not-ready"
     POD_UNHEALTHY = "pod-unhealthy"
     PVC_UNBOUND = "pvc-unbound"
+    FLUX_RECONCILE_FAILED = "flux-reconcile-failed"
+    FLUX_SOURCE_UNVERIFIED = "flux-source-unverified"
+    FLUX_SUSPENDED = "flux-suspended"
 
 
 class NodePressureCondition(StrEnum):

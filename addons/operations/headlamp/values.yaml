@@ -18,6 +18,7 @@ clusterRoleBinding:
 
 config:
   inCluster: true
+  pluginsDir: /headlamp/plugins
   oidc:
     # Managed strictly by External Secrets Operator (keys: clientID, clientSecret, issuerURL, scopes).
     secret:
@@ -25,6 +26,46 @@ config:
     externalSecret:
       enabled: true
       name: "headlamp-oidc-credentials"
+
+# Offline-baked official Headlamp Flux plugin (@headlamp-k8s/flux) — zero runtime npm/internet downloads.
+# Mirror image via airgap-bundle/ into customer Harbor registry.
+initContainers:
+  - name: install-flux-plugin-offline
+    image: "ghcr.io/integrena/headlamp-flux-plugin:0.5.0"
+    imagePullPolicy: IfNotPresent
+    command: ["/bin/sh", "-c", "cp -r /plugins/* /headlamp/plugins/"]
+    volumeMounts:
+      - name: headlamp-plugins
+        mountPath: /headlamp/plugins
+    securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      runAsNonRoot: true
+      runAsUser: 10000
+      capabilities:
+        drop:
+          - ALL
+      seccompProfile:
+        type: RuntimeDefault
+    resources:
+      requests:
+        cpu: "25m"
+        memory: "32Mi"
+        ephemeral-storage: "64Mi"
+      limits:
+        cpu: "100m"
+        memory: "64Mi"
+        ephemeral-storage: "128Mi"
+
+volumes:
+  - name: headlamp-plugins
+    emptyDir:
+      sizeLimit: 64Mi
+
+volumeMounts:
+  - name: headlamp-plugins
+    mountPath: /headlamp/plugins
+    readOnly: true
 
 podSecurityContext:
   runAsNonRoot: true

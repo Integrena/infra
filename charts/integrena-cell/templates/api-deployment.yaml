@@ -7,8 +7,6 @@ metadata:
     {{- include "integrena-cell.labels" . | nindent 4 }}
     app.kubernetes.io/name: integrena-api
     integrena.io/bulkhead: api
-  annotations:
-    argocd.argoproj.io/sync-wave: "1"
 spec:
   {{- if not .Values.api.autoscalingEnabled }}
   replicas: {{ .Values.api.replicaCount }}

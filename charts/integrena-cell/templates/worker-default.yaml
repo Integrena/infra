@@ -7,8 +7,6 @@ metadata:
     {{- include "integrena-cell.labels" . | nindent 4 }}
     app.kubernetes.io/name: integrena-default-worker
     integrena.io/bulkhead: default
-  annotations:
-    argocd.argoproj.io/sync-wave: "1"
 spec:
   replicas: {{ .Values.workers.default.replicaCount }}
   {{- include "integrena-cell.rollingUpdateSpec" . | nindent 2 }}

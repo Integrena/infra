@@ -324,7 +324,7 @@ def collect_optional_crd_status(
     *,
     context: str | None,
 ) -> list[dict[str, object]]:
-    """Best-effort collection for optional L3 CRDs (cert-manager, Argo CD) that may be disabled on T1 cells."""
+    """Best-effort collection for optional L3 CRDs (cert-manager, Flux CD) that may be disabled on T1 cells."""
     items_out: list[dict[str, object]] = []
     for ns in namespaces:
         raw, err = kubectl_json(runner, ["get", resource, "-n", ns], context=context)
@@ -332,6 +332,7 @@ def collect_optional_crd_status(
             continue
         for item in as_dict_list(raw.get("items")):
             meta = item.get("metadata")
+            spec = item.get("spec")
             status = item.get("status")
             if not isinstance(meta, dict):
                 continue
@@ -339,6 +340,7 @@ def collect_optional_crd_status(
                 {
                     "namespace": ns,
                     "name": str_field(meta, "name", "unknown"),
+                    "suspended": bool(spec.get("suspend", False)) if isinstance(spec, dict) else False,
                     "status": status if isinstance(status, dict) else {},
                 }
             )

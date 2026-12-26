@@ -1,0 +1,102 @@
+# Hardened Flux CD v2 Helm Values (oci://ghcr.io/fluxcd-community/charts/flux2, chart >= 2.15.0)
+# Installed in L3 namespace 'flux-system' with Kubernetes Restricted PSS enforcement.
+# - multitenancy.enabled=true injects --no-cross-namespace-refs=true & --default-service-account=flux-restricted-noop
+# - multitenancy.privileged=false removes cluster-admin from helm-controller and kustomize-controller
+#   so reconciliation can only impersonate explicit scoped ServiceAccounts (install/rbac-reconcilers.yaml)
+# - imageReflectionController & imageAutomationController are strictly disabled in Production
+# - Upstream flux2 chart enforces Restricted PSS container securityContext (runAsNonRoot, readOnlyRootFilesystem,
+#   allowPrivilegeEscalation=false, capabilities.drop=[ALL], seccompProfile=RuntimeDefault) on all controllers.
+# For Red Hat OpenShift Restricted-v2 SCC, apply install/flux-openshift-scc-patch.yaml as a post-renderer/Kustomize patch.
+
+clusterDomain: cluster.local
+logLevel: info
+watchAllNamespaces: true
+
+installCRDs: true
+crds:
+  annotations:
+    helm.sh/resource-policy: keep
+
+multitenancy:
+  enabled: true
+  defaultServiceAccount: flux-restricted-noop
+  privileged: false
+
+rbac:
+  create: true
+  createAggregation: false
+
+policies:
+  create: false # Managed explicitly by install/network-policy-flux-system.yaml
+
+prometheus:
+  podMonitor:
+    create: false # Scraped directly by cell OTel Collector on :8080/metrics (http-prom)
+
+sourceController:
+  create: true
+  container:
+    additionalArgs:
+      - --concurrent=4
+      - --requeue-dependency=5s
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+      ephemeral-storage: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+      ephemeral-storage: 1Gi
+
+kustomizeController:
+  create: true
+  container:
+    additionalArgs:
+      - --concurrent=4
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+      ephemeral-storage: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+      ephemeral-storage: 512Mi
+
+helmController:
+  create: true
+  container:
+    additionalArgs:
+      - --concurrent=4
+  resources:
+    requests:
+      cpu: 100m
+      memory: 192Mi
+      ephemeral-storage: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+      ephemeral-storage: 512Mi
+
+notificationController:
+  create: true
+  container:
+    additionalArgs:
+      - --concurrent=4
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+      ephemeral-storage: 64Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi
+      ephemeral-storage: 256Mi
+
+# CRITICAL: Strictly disabled in Production utility cells (zero automated floating tag bumps).
+imageReflectionController:
+  create: false
+
+imageAutomationController:
+  create: false
