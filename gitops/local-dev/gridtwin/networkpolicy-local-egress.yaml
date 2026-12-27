@@ -1,0 +1,33 @@
+# Strictly NON-PRODUCTION local-dev additive NetworkPolicy:
+# Allows cell API, default-worker, and critical-worker to reach the local GridTwin
+# Virtual Utility facades in integrena-platform on TCP 9100 without modifying the
+# production integrena-cell Helm chart.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: local-gridtwin-egress
+  namespace: integrena-cell
+  labels:
+    app.kubernetes.io/part-of: integrena-local-dev
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values:
+          - integrena-api
+          - integrena-default-worker
+          - integrena-critical-worker
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: integrena-platform
+          podSelector:
+            matchLabels:
+              app: gridtwin
+      ports:
+        - protocol: TCP
+          port: 9100

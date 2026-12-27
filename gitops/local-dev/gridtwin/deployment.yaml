@@ -1,0 +1,107 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gridtwin
+  namespace: integrena-platform
+  labels:
+    app: gridtwin
+    app.kubernetes.io/name: integrena-gridtwin
+    app.kubernetes.io/part-of: integrena-local-dev
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app: gridtwin
+  template:
+    metadata:
+      labels:
+        app: gridtwin
+        app.kubernetes.io/name: integrena-gridtwin
+        app.kubernetes.io/part-of: integrena-local-dev
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: gridtwin
+          image: integrena/gridtwin:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 9100
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          env:
+            - name: GRIDTWIN_ENV
+              value: "local"
+            - name: GRIDTWIN_SCALE
+              value: "STANDARD"
+            - name: GRIDTWIN_SEED
+              value: "42026"
+            - name: GRIDTWIN_AUTO_TICK
+              value: "false"
+            - name: GRIDTWIN_KAFKA_BOOTSTRAP_SERVERS
+              value: "kafka.integrena-platform.svc.cluster.local:9092"
+            - name: GRIDTWIN_KAFKA_CLIENT_ID
+              value: "integrena-gridtwin"
+            - name: GRIDTWIN_OBJECT_STORE_ENDPOINT
+              value: "http://rustfs.integrena-platform.svc.cluster.local:9000"
+            - name: GRIDTWIN_OBJECT_STORE_SCHEME
+              value: "s3"
+            - name: GRIDTWIN_OBJECT_STORE_BUCKET
+              value: "integrena-data"
+            - name: GRIDTWIN_OBJECT_STORE_REGION
+              value: "us-east-1"
+            - name: GRIDTWIN_OBJECT_STORE_ALLOW_HTTP
+              value: "true"
+            - name: GRIDTWIN_OBJECT_STORE_ACCESS_KEY_FILE
+              value: "/run/secrets/object-store/access_key"
+            - name: GRIDTWIN_OBJECT_STORE_SECRET_KEY_FILE
+              value: "/run/secrets/object-store/secret_key"
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: object-store-creds
+              mountPath: /run/secrets/object-store
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /twin/overview
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /twin/overview
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: 50m
+              memory: 192Mi
+              ephemeral-storage: 64Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+              ephemeral-storage: 256Mi
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: object-store-creds
+          secret:
+            secretName: gridtwin-object-store-credentials
