@@ -54,5 +54,20 @@ dev-up:
 dev-down:
     tilt down
 
+# Deploy non-production GridTwin Virtual Utility overlay into local kind-integrena-local cluster ONLY
+local-gridtwin-up:
+    test "$(kubectl config current-context)" = "kind-integrena-local"
+    kubectl --context kind-integrena-local -n integrena-cell get secret integrena-object-store-credentials -o json \
+      | python3 -c "import sys,json; s=json.load(sys.stdin); s['metadata']={'name':'gridtwin-object-store-credentials','namespace':'integrena-platform'}; print(json.dumps(s))" \
+      | kubectl --context kind-integrena-local apply --server-side --force-conflicts -f -
+    kubectl --context kind-integrena-local apply -k gitops/local-dev/gridtwin
+    kubectl --context kind-integrena-local -n integrena-platform rollout status deploy/gridtwin --timeout=90s
+
+# Remove non-production GridTwin Virtual Utility overlay from local kind-integrena-local cluster
+local-gridtwin-down:
+    test "$(kubectl config current-context)" = "kind-integrena-local"
+    kubectl --context kind-integrena-local delete -k gitops/local-dev/gridtwin --ignore-not-found=true
+    kubectl --context kind-integrena-local -n integrena-platform delete secret gridtwin-object-store-credentials --ignore-not-found=true
+
 # Run all local quality gates (lint, typecheck, docs, tests, helm-render)
 check-all: lint typecheck docs-check test helm-render

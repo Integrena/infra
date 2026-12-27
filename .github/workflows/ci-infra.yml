@@ -351,7 +351,10 @@ jobs:
             gitops/flux/apps/integrena-cell/base/oci-repository-cell.yaml \
             gitops/flux/apps/integrena-cell/base/helmrelease-cell.yaml \
             gitops/flux/notifications/provider-cell-webhook.yaml \
-            gitops/flux/notifications/alert-cell-gitops.yaml
+            gitops/flux/notifications/alert-cell-gitops.yaml \
+            gitops/local-dev/gridtwin/deployment.yaml \
+            gitops/local-dev/gridtwin/service.yaml \
+            gitops/local-dev/gridtwin/networkpolicy-local-egress.yaml
 
       - name: Validate L3 Cluster Add-On manifests with kubeconform
         run: |
