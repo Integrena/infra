@@ -67,6 +67,9 @@ endpoints:
   oidcJwksUri: "https://idp.utility.internal/realms/integrena/protocol/openid-connect/certs"
   oidcAudience: "integrena-api"
   trustedProxyCidrs: "10.0.0.0/8"
+  egressAllowPrivateIps: false
+  egressAllowedHosts: ""
+  egressAllowedCidrs: ""
   clickhouseUrl: ""
   otelExporterOtlpEndpoint: "http://otel-collector.observability.svc.cluster.local:4317"
 
@@ -179,6 +182,15 @@ web:
       cpu: "500m"
       memory: "256Mi"
       ephemeral-storage: "256Mi"
+  # 12-Factor Build-Once runtime /config.json mounted into Nginx from endpoints.oidcIssuerUrl
+  # so cell-web and cell-api share one single canonical OIDC issuer source of truth.
+  runtimeConfig:
+    enabled: true
+    apiBaseUrl: ""
+    oidcClientId: "integrena-web-cockpit"
+    oidcRedirectUri: ""
+    oidcScope: "openid profile email"
+    orgUnits: []
 
 # Preferred modern routing: Kubernetes Gateway API (HTTPRoute) — 100% controller-agnostic.
 # Mutually exclusive with legacy ingress.enabled.

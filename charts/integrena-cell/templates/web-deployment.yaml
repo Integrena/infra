@@ -16,6 +16,10 @@ spec:
       app.kubernetes.io/instance: {{ .Release.Name }}
   template:
     metadata:
+      {{- if .Values.web.runtimeConfig.enabled }}
+      annotations:
+        checksum/web-config: {{ include (print $.Template.BasePath "/web-config-configmap.yaml") . | sha256sum }}
+      {{- end }}
       labels:
         {{- include "integrena-cell.labels" . | nindent 8 }}
         app.kubernetes.io/name: integrena-web
@@ -65,6 +69,12 @@ spec:
               mountPath: /var/cache/nginx
             - name: nginx-run
               mountPath: /var/run
+            {{- if .Values.web.runtimeConfig.enabled }}
+            - name: web-config
+              mountPath: /usr/share/nginx/html/config.json
+              subPath: config.json
+              readOnly: true
+            {{- end }}
           securityContext:
             {{- include "integrena-cell.containerSecurityContext" . | nindent 12 }}
       volumes:
@@ -77,6 +87,12 @@ spec:
         - name: nginx-run
           emptyDir:
             sizeLimit: 16Mi
+        {{- if .Values.web.runtimeConfig.enabled }}
+        - name: web-config
+          configMap:
+            name: {{ .Release.Name }}-web-config
+            defaultMode: 0444
+        {{- end }}
 {{- if gt (int .Values.web.minAvailable) 0 }}
 ---
 apiVersion: policy/v1

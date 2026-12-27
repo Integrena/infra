@@ -4,6 +4,8 @@ templates:
   - authz-manifest-configmap.yaml
   - db-migrator-job.yaml
   - optional-components.yaml
+  - web-config-configmap.yaml
+  - web-deployment.yaml
 tests:
   - it: enforces Restricted PSS and /readyz readiness probe on API Deployment
     template: api-deployment.yaml
@@ -50,6 +52,11 @@ tests:
           content:
             name: INTEGRENA_OIDC_AUDIENCE
             value: "integrena-api"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTEGRENA_EGRESS_ALLOW_PRIVATE_IPS
+            value: "false"
 
   - it: adds checksum/authz-manifest rollout annotation when authzManifest is enabled
     template: api-deployment.yaml
@@ -213,3 +220,57 @@ tests:
               secretKeyRef:
                 name: "integrena-cp-db-credentials"
                 key: control_plane_database_url
+
+  - it: renders on-prem egress allowlist env vars when configured
+    template: api-deployment.yaml
+    documentIndex: 0
+    set:
+      endpoints.egressAllowPrivateIps: true
+      endpoints.egressAllowedHosts: "keycloak.integrena-platform.svc.cluster.local"
+      endpoints.egressAllowedCidrs: "10.96.0.0/12"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTEGRENA_EGRESS_ALLOW_PRIVATE_IPS
+            value: "true"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTEGRENA_EGRESS_ALLOWED_HOSTS
+            value: "keycloak.integrena-platform.svc.cluster.local"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTEGRENA_EGRESS_ALLOWED_CIDRS
+            value: "10.96.0.0/12"
+
+  - it: renders single-source web-config ConfigMap from endpoints.oidcIssuerUrl and mounts /config.json on web
+    templates:
+      - web-config-configmap.yaml
+      - web-deployment.yaml
+    set:
+      endpoints.oidcIssuerUrl: "https://idp.utility.example/realms/integrena"
+      endpoints.oidcAudience: "integrena-api"
+      web.runtimeConfig.oidcClientId: "integrena-web-cockpit"
+    asserts:
+      - template: web-config-configmap.yaml
+        isKind:
+          of: ConfigMap
+      - template: web-config-configmap.yaml
+        matchRegex:
+          path: data["config.json"]
+          pattern: '"authority":"https://idp\.utility\.example/realms/integrena"'
+      - template: web-deployment.yaml
+        documentIndex: 0
+        isNotEmpty:
+          path: spec.template.metadata.annotations["checksum/web-config"]
+      - template: web-deployment.yaml
+        documentIndex: 0
+        contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: web-config
+            mountPath: /usr/share/nginx/html/config.json
+            subPath: config.json
+            readOnly: true

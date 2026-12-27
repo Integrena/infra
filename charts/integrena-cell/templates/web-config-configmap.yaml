@@ -1,0 +1,19 @@
+{{- if and .Values.web.enabled .Values.web.runtimeConfig.enabled }}
+{{- $orgUnits := .Values.web.runtimeConfig.orgUnits | default (list .Values.global.cellOrgUnitId) }}
+{{- $oidc := dict "authority" .Values.endpoints.oidcIssuerUrl "clientId" .Values.web.runtimeConfig.oidcClientId "scope" (.Values.web.runtimeConfig.oidcScope | default "openid profile email") "audience" .Values.endpoints.oidcAudience }}
+{{- if .Values.web.runtimeConfig.oidcRedirectUri }}
+{{- $_ := set $oidc "redirectUri" .Values.web.runtimeConfig.oidcRedirectUri }}
+{{- end }}
+{{- $payload := dict "apiBaseUrl" (.Values.web.runtimeConfig.apiBaseUrl | default "") "cellId" .Values.global.cellId "defaultOrgUnitId" .Values.global.cellOrgUnitId "orgUnits" $orgUnits "oidc" $oidc }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-web-config
+  labels:
+    {{- include "integrena-cell.labels" . | nindent 4 }}
+    app.kubernetes.io/name: integrena-web
+    integrena.io/bulkhead: web
+data:
+  config.json: |
+    {{ $payload | toJson }}
+{{- end }}

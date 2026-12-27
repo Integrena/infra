@@ -89,6 +89,15 @@ spec:
       ports:
         - protocol: TCP
           port: 443
+    {{- if eq .Values.global.env "local" }}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              {{- toYaml .Values.security.platformNamespaceSelector | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: 8080
+    {{- end }}
     {{- include "integrena-cell.netpol.egress.temporal" . | nindent 4 }}
     {{- include "integrena-cell.netpol.egress.polaris" . | nindent 4 }}
     {{- include "integrena-cell.netpol.egress.otel" . | nindent 4 }}

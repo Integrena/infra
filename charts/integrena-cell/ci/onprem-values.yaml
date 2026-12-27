@@ -19,6 +19,7 @@ endpoints:
   oidcIssuerUrl: "https://keycloak.utility.local/realms/integrena"
   oidcJwksUri: "https://keycloak.utility.local/realms/integrena/protocol/openid-connect/certs"
   oidcAudience: "integrena-api"
+  egressAllowPrivateIps: true
 
 optionalComponents:
   sftpgo:
