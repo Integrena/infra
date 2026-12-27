@@ -113,6 +113,16 @@ Shared CellSettings environment variables matching integrena CellSettings.from_e
   value: {{ .Values.endpoints.oidcAudience | quote }}
 - name: INTEGRENA_TRUSTED_PROXY_CIDRS
   value: {{ .Values.endpoints.trustedProxyCidrs | quote }}
+- name: INTEGRENA_EGRESS_ALLOW_PRIVATE_IPS
+  value: {{ .Values.endpoints.egressAllowPrivateIps | default false | quote }}
+{{- if .Values.endpoints.egressAllowedHosts }}
+- name: INTEGRENA_EGRESS_ALLOWED_HOSTS
+  value: {{ .Values.endpoints.egressAllowedHosts | quote }}
+{{- end }}
+{{- if .Values.endpoints.egressAllowedCidrs }}
+- name: INTEGRENA_EGRESS_ALLOWED_CIDRS
+  value: {{ .Values.endpoints.egressAllowedCidrs | quote }}
+{{- end }}
 {{- if .Values.authzManifest.enabled }}
 - name: INTEGRENA_AUTHZ_MANIFEST_PATH
   value: "/etc/integrena/authz/manifest.json"
