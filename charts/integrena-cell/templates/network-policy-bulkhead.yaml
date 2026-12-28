@@ -36,7 +36,7 @@ spec:
         - protocol: TCP
           port: 53
 ---
-# 3. API bulkhead: Ingress ONLY from internal ingress controller (and optional observability); Egress ONLY to PG, Object Store, OIDC, Temporal, Polaris, OTel
+# 3. API bulkhead: Ingress ONLY from internal ingress controller (and optional observability); Egress ONLY to PG, Object Store, Kafka (producer-only webhook ingress), OIDC, Temporal, Polaris, OTel
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -78,6 +78,7 @@ spec:
   egress:
     {{- include "integrena-cell.netpol.egress.postgres" . | nindent 4 }}
     {{- include "integrena-cell.netpol.egress.objectStore" . | nindent 4 }}
+    {{- include "integrena-cell.netpol.egress.kafka" . | nindent 4 }}
     - to:
         {{- range .Values.security.oidcEgressCidrs }}
         - ipBlock:
