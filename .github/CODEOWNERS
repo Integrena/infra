@@ -1,0 +1,10 @@
+# Enterprise Infrastructure & GitOps Code Ownership
+# Default repository owners
+* @pramodnarayana @narayanapradeep
+
+# Security, CI/CD & Air-Gap Supply Chain
+/.github/ @pramodnarayana @narayanapradeep
+/charts/ @pramodnarayana @narayanapradeep
+/gitops/ @pramodnarayana @narayanapradeep
+/tofu/ @pramodnarayana @narayanapradeep
+/docker/ @pramodnarayana @narayanapradeep
