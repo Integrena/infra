@@ -58,7 +58,23 @@ def test_flux_data_services_postgres_pooler_enforces_restricted_pss() -> None:
 
 def test_flux_data_services_kafka_minio_openbao_crs_match_contracts() -> None:
     clusters_dir = FLUX_DIR / "data-services" / "clusters"
-    assert "name: integrena-kafka" in (clusters_dir / "kafka" / "kafka-cluster.yaml").read_text(encoding="utf-8")
+    kafka_docs = _load_yaml_docs(clusters_dir / "kafka" / "kafka-cluster.yaml")
+    kafka_topics = {
+        doc["metadata"]["name"]: doc
+        for doc in kafka_docs
+        if doc.get("kind") == "KafkaTopic" and isinstance(doc.get("metadata"), dict)
+    }
+    assert any(
+        doc.get("kind") == "Kafka"
+        and isinstance(doc.get("metadata"), dict)
+        and doc["metadata"].get("name") == "integrena-kafka"
+        for doc in kafka_docs
+    )
+    assert "integrena.webhooks.data.ingress" in kafka_topics
+    assert "integrena.webhooks.data.ingress.dlq" in kafka_topics
+    assert kafka_topics["integrena.webhooks.data.ingress"]["spec"]["partitions"] == 16
+    assert kafka_topics["integrena.webhooks.data.ingress"]["spec"]["replicas"] == 3
+    assert kafka_topics["integrena.webhooks.data.ingress.dlq"]["spec"]["config"]["retention.ms"] == 2592000000
     assert "integrena-worm-data" in (clusters_dir / "object-store" / "minio-tenant.yaml").read_text(encoding="utf-8")
     css_raw = (clusters_dir / "openbao" / "cluster-secret-store.yaml").read_text(encoding="utf-8")
     assert "name: cell-secret-store" in css_raw

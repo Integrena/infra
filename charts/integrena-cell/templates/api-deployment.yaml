@@ -62,6 +62,7 @@ spec:
                   name: {{ .Values.externalSecrets.objectStoreSecretName | quote }}
                   key: secret_key
                   optional: true
+            {{- include "integrena-cell.kafkaAuthEnv" . | nindent 12 }}
             {{- with .Values.api.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -98,6 +99,7 @@ spec:
               mountPath: /etc/integrena/authz
               readOnly: true
             {{- end }}
+            {{- include "integrena-cell.kafkaTlsVolumeMount" . | nindent 12 }}
           securityContext:
             {{- include "integrena-cell.containerSecurityContext" . | nindent 12 }}
       volumes:
@@ -113,6 +115,7 @@ spec:
           configMap:
             name: {{ .Release.Name }}-authz-manifest
         {{- end }}
+        {{- include "integrena-cell.kafkaTlsVolume" . | nindent 8 }}
 {{- if gt (int .Values.api.minAvailable) 0 }}
 ---
 apiVersion: policy/v1

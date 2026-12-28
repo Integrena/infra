@@ -78,7 +78,9 @@ spec:
   egress:
     {{- include "integrena-cell.netpol.egress.postgres" . | nindent 4 }}
     {{- include "integrena-cell.netpol.egress.objectStore" . | nindent 4 }}
+    {{- if not (empty (trim .Values.endpoints.kafkaBootstrapServers)) }}
     {{- include "integrena-cell.netpol.egress.kafka" . | nindent 4 }}
+    {{- end }}
     - to:
         {{- range .Values.security.oidcEgressCidrs }}
         - ipBlock:
@@ -159,7 +161,7 @@ spec:
           port: {{ .Values.web.service.port }}
 {{- if .Values.workers.stream.enabled }}
 ---
-# 5. Stream bridge bulkhead: Egress ONLY to Kafka, PostgreSQL, Temporal, and OTel (NO S3 or external CIDRs)
+# 5. Stream bridge bulkhead: Egress ONLY to Kafka, Object Store (Bronze claim-check), PostgreSQL, Temporal, and OTel (NO external CIDRs)
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -176,6 +178,7 @@ spec:
     - Egress
   egress:
     {{- include "integrena-cell.netpol.egress.postgres" . | nindent 4 }}
+    {{- include "integrena-cell.netpol.egress.objectStore" . | nindent 4 }}
     {{- include "integrena-cell.netpol.egress.kafka" . | nindent 4 }}
     {{- include "integrena-cell.netpol.egress.temporal" . | nindent 4 }}
     {{- include "integrena-cell.netpol.egress.otel" . | nindent 4 }}

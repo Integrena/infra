@@ -257,3 +257,48 @@ def test_large_tier_profiles_configure_pgbouncer_safe_pool_settings(tier_file: s
     assert isinstance(pool, dict)
     assert pool["statementCacheSize"] == 0
     assert isinstance(pool["size"], int) and pool["size"] <= 5
+
+
+def test_helm_schema_validates_kafka_security_and_multi_trigger_keda() -> None:
+    schema = load_schema()
+    base = load_base_values()
+
+    valid_mtls = deep_merge(
+        base,
+        {
+            "endpoints": {"kafkaSecurityProtocol": "SSL", "kafkaMtlsEnabled": True},
+            "workers": {
+                "stream": {
+                    "keda": {
+                        "enabled": True,
+                        "triggers": [
+                            {
+                                "topic": "integrena.webhooks.data.ingress",
+                                "consumerGroup": "integrena-webhook-data-ingress",
+                                "lagThreshold": "500",
+                            }
+                        ],
+                    }
+                }
+            },
+        },
+    )
+    jsonschema.validate(instance=valid_mtls, schema=schema)
+
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(
+            instance=deep_merge(
+                base,
+                {"endpoints": {"kafkaSecurityProtocol": "PLAINTEXT", "kafkaMtlsEnabled": True}},
+            ),
+            schema=schema,
+        )
+
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(
+            instance=deep_merge(
+                base,
+                {"endpoints": {"kafkaSecurityProtocol": "SASL_SSL", "kafkaSaslMechanism": ""}},
+            ),
+            schema=schema,
+        )

@@ -12,6 +12,8 @@ global:
 endpoints:
   temporalAddress: "temporal-frontend.integrena-platform.svc.cluster.local:7233"
   kafkaBootstrapServers: "integrena-kafka-kafka-bootstrap.integrena-platform.svc.cluster.local:9093"
+  kafkaSecurityProtocol: "SSL"
+  kafkaMtlsEnabled: true
   objectStoreEndpoint: "https://minio.integrena-platform.svc.cluster.local:9000"
   objectStoreBucket: "integrena-worm-data"
   objectStoreAllowHttp: false

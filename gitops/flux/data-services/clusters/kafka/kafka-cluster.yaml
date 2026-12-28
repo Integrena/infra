@@ -50,8 +50,38 @@ spec:
     topicOperator: {}
     userOperator: {}
 ---
-# Canonical topic contract: integrena/solutions/energy/.../contracts/queues.py (UtilityTopic)
-# and pubsub.topics.dlq_topic_for (DLQ topics retained 30 days / 2592000000 ms for forensic replay).
+# Canonical topic contracts:
+#   - Platform: pubsub.topics.DATA_WEBHOOK_INGRESS_TOPIC (integrena.webhooks.data.ingress)
+#   - Energy:   integrena/solutions/energy/.../contracts/queues.py (UtilityTopic)
+#   - DLQ:      pubsub.topics.dlq_topic_for (retained 30 days / 2592000000 ms for forensic replay)
+apiVersion: kafka.strimzi.io/v1beta2
+kind: KafkaTopic
+metadata:
+  name: integrena.webhooks.data.ingress
+  namespace: integrena-platform
+  labels:
+    strimzi.io/cluster: integrena-kafka
+spec:
+  partitions: 16
+  replicas: 3
+  config:
+    retention.ms: 604800000
+    min.insync.replicas: 2
+---
+apiVersion: kafka.strimzi.io/v1beta2
+kind: KafkaTopic
+metadata:
+  name: integrena.webhooks.data.ingress.dlq
+  namespace: integrena-platform
+  labels:
+    strimzi.io/cluster: integrena-kafka
+spec:
+  partitions: 8
+  replicas: 3
+  config:
+    retention.ms: 2592000000
+    min.insync.replicas: 2
+---
 apiVersion: kafka.strimzi.io/v1beta2
 kind: KafkaTopic
 metadata:

@@ -60,6 +60,20 @@ spec:
             {{- include "integrena-cell.commonEnv" . | nindent 12 }}
             - name: OTEL_SERVICE_NAME
               value: "{{ .Values.global.cellId }}-stream-worker"
+            # optional: true supports passwordless IAM federation (AWS IRSA / GCP Workload Identity / Azure WI)
+            - name: INTEGRENA_OBJECT_STORE_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.externalSecrets.objectStoreSecretName | quote }}
+                  key: access_key
+                  optional: true
+            - name: INTEGRENA_OBJECT_STORE_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.externalSecrets.objectStoreSecretName | quote }}
+                  key: secret_key
+                  optional: true
+            {{- include "integrena-cell.kafkaAuthEnv" . | nindent 12 }}
             {{- with .Values.workers.stream.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -85,6 +99,7 @@ spec:
             - name: cell-secrets
               mountPath: /var/run/integrena/secrets
               readOnly: true
+            {{- include "integrena-cell.kafkaTlsVolumeMount" . | nindent 12 }}
           securityContext:
             {{- include "integrena-cell.containerSecurityContext" . | nindent 12 }}
       volumes:
@@ -95,6 +110,7 @@ spec:
           secret:
             secretName: {{ .Values.externalSecrets.cellSecretsName | quote }}
             optional: {{ not .Values.externalSecrets.enabled }}
+        {{- include "integrena-cell.kafkaTlsVolume" . | nindent 8 }}
 {{- if gt (int .Values.workers.stream.minAvailable) 0 }}
 ---
 apiVersion: policy/v1
@@ -129,6 +145,26 @@ spec:
   minReplicaCount: {{ .Values.workers.stream.minReplicas }}
   maxReplicaCount: {{ .Values.workers.stream.maxReplicas }}
   triggers:
+    {{- if .Values.workers.stream.keda.triggers }}
+    {{- range .Values.workers.stream.keda.triggers }}
+    - type: kafka
+      metadata:
+        bootstrapServers: {{ $.Values.endpoints.kafkaBootstrapServers | quote }}
+        consumerGroup: {{ .consumerGroup | quote }}
+        topic: {{ .topic | quote }}
+        lagThreshold: {{ (.lagThreshold | default $.Values.workers.stream.keda.lagThreshold) | quote }}
+        {{- $trigTls := .tls | default $.Values.workers.stream.keda.tls }}
+        {{- if $trigTls }}
+        tls: {{ $trigTls | quote }}
+        {{- end }}
+      {{- $authRef := .authenticationRef | default $.Values.workers.stream.keda.authenticationRef }}
+      {{- if and $authRef $authRef.name }}
+      authenticationRef:
+        name: {{ $authRef.name | quote }}
+        kind: {{ $authRef.kind | default "TriggerAuthentication" | quote }}
+      {{- end }}
+    {{- end }}
+    {{- else }}
     - type: kafka
       metadata:
         bootstrapServers: {{ .Values.endpoints.kafkaBootstrapServers | quote }}
@@ -143,6 +179,7 @@ spec:
         name: {{ .Values.workers.stream.keda.authenticationRef.name | quote }}
         kind: {{ .Values.workers.stream.keda.authenticationRef.kind | default "TriggerAuthentication" | quote }}
       {{- end }}
+    {{- end }}
 {{- else if .Values.workers.stream.autoscalingEnabled }}
 ---
 apiVersion: autoscaling/v2

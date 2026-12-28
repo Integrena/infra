@@ -165,6 +165,15 @@
         "temporalAddress": { "type": "string", "minLength": 1 },
         "temporalNamespace": { "type": "string", "minLength": 1 },
         "kafkaBootstrapServers": { "type": "string" },
+        "kafkaSecurityProtocol": {
+          "type": "string",
+          "enum": ["PLAINTEXT", "SSL", "SASL_PLAINTEXT", "SASL_SSL"]
+        },
+        "kafkaMtlsEnabled": { "type": "boolean" },
+        "kafkaSaslMechanism": {
+          "type": "string",
+          "enum": ["", "PLAIN", "SCRAM-SHA-256", "SCRAM-SHA-512", "OAUTHBEARER"]
+        },
         "objectStoreScheme": { "type": "string", "enum": ["s3", "azblob", "gcs"] },
         "objectStoreEndpoint": { "type": "string", "minLength": 1 },
         "objectStoreBucket": { "type": "string", "minLength": 1 },
@@ -179,7 +188,35 @@
         "egressAllowedCidrs": { "type": "string" },
         "clickhouseUrl": { "type": "string" },
         "otelExporterOtlpEndpoint": { "type": "string" }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "kafkaMtlsEnabled": { "const": true } },
+            "required": ["kafkaMtlsEnabled"]
+          },
+          "then": {
+            "properties": {
+              "kafkaSecurityProtocol": { "enum": ["SSL", "SASL_SSL"] }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kafkaSecurityProtocol": { "enum": ["SASL_PLAINTEXT", "SASL_SSL"] }
+            },
+            "required": ["kafkaSecurityProtocol"]
+          },
+          "then": {
+            "properties": {
+              "kafkaSaslMechanism": {
+                "enum": ["PLAIN", "SCRAM-SHA-256", "SCRAM-SHA-512", "OAUTHBEARER"]
+              }
+            }
+          }
+        }
+      ]
     },
     "externalSecrets": {
       "type": "object",
@@ -200,6 +237,8 @@
         "cellSecretsName": { "type": "string", "minLength": 1 },
         "objectStoreSecretName": { "type": "string", "minLength": 1 },
         "egressMtlsSecretName": { "type": "string", "minLength": 1 },
+        "kafkaMtlsSecretName": { "type": "string", "minLength": 1 },
+        "kafkaSaslSecretName": { "type": "string", "minLength": 1 },
         "secretStoreRef": {
           "type": "object",
           "additionalProperties": false,
@@ -220,7 +259,12 @@
             "objectStoreSecretKey": { "type": "string", "minLength": 1 },
             "egressMtlsCert": { "type": "string", "minLength": 1 },
             "egressMtlsKey": { "type": "string", "minLength": 1 },
-            "egressCaBundle": { "type": "string", "minLength": 1 }
+            "egressCaBundle": { "type": "string", "minLength": 1 },
+            "kafkaCaBundle": { "type": "string", "minLength": 1 },
+            "kafkaClientCert": { "type": "string", "minLength": 1 },
+            "kafkaClientKey": { "type": "string", "minLength": 1 },
+            "kafkaSaslUsername": { "type": "string", "minLength": 1 },
+            "kafkaSaslPassword": { "type": "string", "minLength": 1 }
           }
         }
       }
@@ -489,6 +533,28 @@
                     "name": { "type": "string" },
                     "kind": { "type": "string", "enum": ["TriggerAuthentication", "ClusterTriggerAuthentication"] }
                   }
+                },
+                "triggers": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["topic", "consumerGroup"],
+                    "properties": {
+                      "topic": { "type": "string", "minLength": 1 },
+                      "consumerGroup": { "type": "string", "minLength": 1 },
+                      "lagThreshold": { "type": "string", "minLength": 1 },
+                      "tls": { "type": "string", "enum": ["enable", "disable"] },
+                      "authenticationRef": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "name": { "type": "string" },
+                          "kind": { "type": "string", "enum": ["TriggerAuthentication", "ClusterTriggerAuthentication"] }
+                        }
+                      }
+                    }
+                  }
                 }
               },
               "if": {
@@ -496,12 +562,22 @@
                 "required": ["enabled"]
               },
               "then": {
-                "required": ["topic", "consumerGroup", "lagThreshold"],
-                "properties": {
-                  "topic": { "type": "string", "minLength": 1 },
-                  "consumerGroup": { "type": "string", "minLength": 1 },
-                  "lagThreshold": { "type": "string", "minLength": 1 }
-                }
+                "anyOf": [
+                  {
+                    "required": ["triggers"],
+                    "properties": {
+                      "triggers": { "minItems": 1 }
+                    }
+                  },
+                  {
+                    "required": ["topic", "consumerGroup", "lagThreshold"],
+                    "properties": {
+                      "topic": { "type": "string", "minLength": 1 },
+                      "consumerGroup": { "type": "string", "minLength": 1 },
+                      "lagThreshold": { "type": "string", "minLength": 1 }
+                    }
+                  }
+                ]
               }
             },
             "resources": { "$ref": "#/definitions/resourceSpec" }

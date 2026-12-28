@@ -274,3 +274,57 @@ tests:
             mountPath: /usr/share/nginx/html/config.json
             subPath: config.json
             readOnly: true
+
+  - it: emits INTEGRENA_MT_APP_SLUG for dedicated named-app cells without control-plane DB URL
+    template: api-deployment.yaml
+    documentIndex: 0
+    set:
+      global.tenancyMode: "dedicated"
+      global.mtAppSlug: "nova"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTEGRENA_MT_APP_SLUG
+            value: "nova"
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTEGRENA_CONTROL_PLANE_DATABASE_URL
+          any: true
+
+  - it: wires Kafka mTLS env vars and read-only cert volume on api when kafkaMtlsEnabled is true
+    template: api-deployment.yaml
+    documentIndex: 0
+    set:
+      endpoints.kafkaSecurityProtocol: "SSL"
+      endpoints.kafkaMtlsEnabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTEGRENA_KAFKA_SECURITY_PROTOCOL
+            value: "SSL"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTEGRENA_KAFKA_CERT_FILE
+            value: "/var/run/integrena/kafka-tls/client.crt"
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: kafka-tls-certs
+            mountPath: /var/run/integrena/kafka-tls
+            readOnly: true
+
+  - it: omits Kafka security env vars on api when kafkaBootstrapServers is empty
+    template: api-deployment.yaml
+    documentIndex: 0
+    set:
+      endpoints.kafkaBootstrapServers: ""
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTEGRENA_KAFKA_SECURITY_PROTOCOL
+          any: true
