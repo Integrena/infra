@@ -333,3 +333,70 @@ tests:
     asserts:
       - failedTemplate:
           errorMessage: "workers.stream.enabled=true requires endpoints.kafkaBootstrapServers (or workers.stream.connection) to be set; disable workers.stream.enabled for batch-only T0 cells"
+
+  - it: injects optional object-store credentials and Kafka mTLS cert mounts on stream worker only
+    template: worker-stream.yaml
+    documentIndex: 0
+    set:
+      endpoints.kafkaSecurityProtocol: "SSL"
+      endpoints.kafkaMtlsEnabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTEGRENA_OBJECT_STORE_ACCESS_KEY
+            valueFrom:
+              secretKeyRef:
+                name: integrena-object-store-credentials
+                key: access_key
+                optional: true
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTEGRENA_KAFKA_SECURITY_PROTOCOL
+            value: "SSL"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTEGRENA_KAFKA_CA_FILE
+            value: "/var/run/integrena/kafka-tls/ca.crt"
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: kafka-tls-certs
+            mountPath: /var/run/integrena/kafka-tls
+            readOnly: true
+
+  - it: renders multi-topic KEDA ScaledObject triggers for outage streams and DATA webhooks
+    template: worker-stream.yaml
+    set:
+      workers.stream.keda.enabled: true
+      workers.stream.keda.triggers:
+        - topic: "energy.outages.realtime"
+          consumerGroup: "integrena-stream-workers"
+          lagThreshold: "500"
+        - topic: "integrena.webhooks.data.ingress"
+          consumerGroup: "integrena-webhook-data-ingress"
+          lagThreshold: "250"
+    asserts:
+      - hasDocuments:
+          count: 3
+      - isKind:
+          of: ScaledObject
+        documentIndex: 2
+      - lengthEqual:
+          path: spec.triggers
+          count: 2
+        documentIndex: 2
+      - equal:
+          path: spec.triggers[0].metadata.topic
+          value: "energy.outages.realtime"
+        documentIndex: 2
+      - equal:
+          path: spec.triggers[1].metadata.topic
+          value: "integrena.webhooks.data.ingress"
+        documentIndex: 2
+      - equal:
+          path: spec.triggers[1].metadata.lagThreshold
+          value: "250"
+        documentIndex: 2

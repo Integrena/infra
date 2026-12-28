@@ -58,6 +58,9 @@ endpoints:
   temporalAddress: "temporal.integrena-platform.svc.cluster.local:7233"
   temporalNamespace: "default"
   kafkaBootstrapServers: "kafka.integrena-platform.svc.cluster.local:9093"
+  kafkaSecurityProtocol: "SSL"
+  kafkaMtlsEnabled: false
+  kafkaSaslMechanism: ""
   objectStoreScheme: "s3"
   objectStoreEndpoint: "https://s3.utility.internal"
   objectStoreBucket: "integrena-data"
@@ -81,6 +84,8 @@ externalSecrets:
   cellSecretsName: "integrena-cell-secrets"
   objectStoreSecretName: "integrena-object-store-credentials"
   egressMtlsSecretName: "integrena-egress-mtls-certs"
+  kafkaMtlsSecretName: "integrena-kafka-mtls-certs"
+  kafkaSaslSecretName: "integrena-kafka-sasl-credentials"
   secretStoreRef:
     kind: ClusterSecretStore
     name: cell-secret-store
@@ -93,6 +98,11 @@ externalSecrets:
     egressMtlsCert: "integrena/egress/mtls_client_cert_pem"
     egressMtlsKey: "integrena/egress/mtls_client_key_pem"
     egressCaBundle: "integrena/egress/ca_bundle_pem"
+    kafkaCaBundle: "integrena/kafka/ca_bundle_pem"
+    kafkaClientCert: "integrena/kafka/mtls_client_cert_pem"
+    kafkaClientKey: "integrena/kafka/mtls_client_key_pem"
+    kafkaSaslUsername: "integrena/kafka/sasl_username"
+    kafkaSaslPassword: "integrena/kafka/sasl_password"
 
 serviceAccounts:
   api:
@@ -318,6 +328,9 @@ workers:
       authenticationRef:
         name: ""
         kind: "TriggerAuthentication"
+      # Optional multi-topic trigger list (supersedes single topic/consumerGroup when non-empty).
+      # Example: [{ topic: "integrena.webhooks.data.ingress", consumerGroup: "integrena-webhook-data-ingress", lagThreshold: "500" }]
+      triggers: []
     resources:
       requests:
         cpu: "500m"

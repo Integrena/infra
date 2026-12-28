@@ -73,7 +73,7 @@ Shared CellSettings environment variables matching integrena CellSettings.from_e
   value: {{ .Values.global.cellId | quote }}
 - name: INTEGRENA_TENANCY_MODE
   value: {{ .Values.global.tenancyMode | quote }}
-{{- if eq .Values.global.tenancyMode "multi_tenant" }}
+{{- if or (eq .Values.global.tenancyMode "multi_tenant") (and .Values.global.mtAppSlug (ne .Values.global.mtAppSlug "platform")) }}
 - name: INTEGRENA_MT_APP_SLUG
   value: {{ .Values.global.mtAppSlug | default "platform" | quote }}
 {{- end }}
@@ -196,5 +196,64 @@ imagePullSecrets:
 {{- range .Values.global.imagePullSecrets }}
   - name: {{ . | quote }}
 {{- end }}
+{{- end }}
+{{- end -}}
+
+{{/*
+Scoped Kafka TLS/mTLS & SASL auth env vars mounted ONLY on Kafka-capable pods (api + stream-worker).
+Matches core/platform/pubsub build_kafka_security_config_from_env() 1:1.
+*/}}
+{{- define "integrena-cell.kafkaAuthEnv" -}}
+{{- if not (empty (trim .Values.endpoints.kafkaBootstrapServers)) }}
+{{- $proto := .Values.endpoints.kafkaSecurityProtocol | default "SSL" }}
+- name: INTEGRENA_KAFKA_SECURITY_PROTOCOL
+  value: {{ $proto | quote }}
+{{- if .Values.endpoints.kafkaMtlsEnabled }}
+- name: INTEGRENA_KAFKA_CA_FILE
+  value: "/var/run/integrena/kafka-tls/ca.crt"
+- name: INTEGRENA_KAFKA_CERT_FILE
+  value: "/var/run/integrena/kafka-tls/client.crt"
+- name: INTEGRENA_KAFKA_KEY_FILE
+  value: "/var/run/integrena/kafka-tls/client.key"
+{{- end }}
+{{- if or (eq $proto "SASL_SSL") (eq $proto "SASL_PLAINTEXT") }}
+- name: INTEGRENA_KAFKA_SASL_MECHANISM
+  value: {{ .Values.endpoints.kafkaSaslMechanism | quote }}
+{{- if ne .Values.endpoints.kafkaSaslMechanism "OAUTHBEARER" }}
+- name: INTEGRENA_KAFKA_SASL_USERNAME
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Values.externalSecrets.kafkaSaslSecretName | quote }}
+      key: username
+- name: INTEGRENA_KAFKA_SASL_PASSWORD
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Values.externalSecrets.kafkaSaslSecretName | quote }}
+      key: password
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end -}}
+
+{{/*
+Read-only tmpfs volumeMount for Kafka mTLS client certificate + CA bundle (api + stream-worker only).
+*/}}
+{{- define "integrena-cell.kafkaTlsVolumeMount" -}}
+{{- if and (not (empty (trim .Values.endpoints.kafkaBootstrapServers))) .Values.endpoints.kafkaMtlsEnabled }}
+- name: kafka-tls-certs
+  mountPath: /var/run/integrena/kafka-tls
+  readOnly: true
+{{- end }}
+{{- end -}}
+
+{{/*
+Read-only Secret volume for Kafka mTLS client certificate + CA bundle (api + stream-worker only).
+*/}}
+{{- define "integrena-cell.kafkaTlsVolume" -}}
+{{- if and (not (empty (trim .Values.endpoints.kafkaBootstrapServers))) .Values.endpoints.kafkaMtlsEnabled }}
+- name: kafka-tls-certs
+  secret:
+    secretName: {{ .Values.externalSecrets.kafkaMtlsSecretName | quote }}
+    optional: {{ not .Values.externalSecrets.enabled }}
 {{- end }}
 {{- end -}}

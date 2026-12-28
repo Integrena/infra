@@ -155,3 +155,98 @@ tests:
               - protocol: TCP
                 port: 9000
         documentIndex: 5
+      - notContains:
+          path: spec.egress
+          content:
+            to:
+              - ipBlock:
+                  cidr: 10.0.0.0/8
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: integrena-platform
+            ports:
+              - protocol: TCP
+                port: 9092
+              - protocol: TCP
+                port: 9093
+              - protocol: TCP
+                port: 9094
+              - protocol: TCP
+                port: 9098
+        documentIndex: 2
+
+  - it: grants Kafka egress to bulkhead-api and objectStore egress to bulkhead-stream while keeping Kafka off batch/critical
+    template: network-policy-bulkhead.yaml
+    asserts:
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - ipBlock:
+                  cidr: 10.0.0.0/8
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: integrena-platform
+            ports:
+              - protocol: TCP
+                port: 9092
+              - protocol: TCP
+                port: 9093
+              - protocol: TCP
+                port: 9094
+              - protocol: TCP
+                port: 9098
+        documentIndex: 2
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - ipBlock:
+                  cidr: 10.0.0.0/8
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: integrena-platform
+            ports:
+              - protocol: TCP
+                port: 443
+              - protocol: TCP
+                port: 9000
+        documentIndex: 5
+      - notContains:
+          path: spec.egress
+          content:
+            to:
+              - ipBlock:
+                  cidr: 10.0.0.0/8
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: integrena-platform
+            ports:
+              - protocol: TCP
+                port: 9092
+              - protocol: TCP
+                port: 9093
+              - protocol: TCP
+                port: 9094
+              - protocol: TCP
+                port: 9098
+        documentIndex: 6
+      - notContains:
+          path: spec.egress
+          content:
+            to:
+              - ipBlock:
+                  cidr: 10.0.0.0/8
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: integrena-platform
+            ports:
+              - protocol: TCP
+                port: 9092
+              - protocol: TCP
+                port: 9093
+              - protocol: TCP
+                port: 9094
+              - protocol: TCP
+                port: 9098
+        documentIndex: 7

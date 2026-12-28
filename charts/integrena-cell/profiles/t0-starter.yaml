@@ -14,7 +14,8 @@ global:
   env: "prod"
 
 endpoints:
-  # Batch-only small utility cell: zero Kafka brokers required.
+  # Batch-only small utility cell: zero Kafka brokers required (also omits Kafka egress from bulkhead-api).
+  # Note: Real-time Kafka-first DATA webhooks require setting kafkaBootstrapServers and workers.stream.enabled=true.
   kafkaBootstrapServers: ""
 
 database:

@@ -33,9 +33,14 @@ workers:
     minAvailable: 2
     keda:
       enabled: true
-      topic: "energy.outages.realtime"
-      consumerGroup: "integrena-stream-workers"
       lagThreshold: "500"
+      triggers:
+        - topic: "energy.outages.realtime"
+          consumerGroup: "integrena-stream-workers"
+          lagThreshold: "500"
+        - topic: "integrena.webhooks.data.ingress"
+          consumerGroup: "integrena-webhook-data-ingress"
+          lagThreshold: "500"
   critical:
     replicaCount: 4
     minReplicas: 4
