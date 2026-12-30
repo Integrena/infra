@@ -69,6 +69,74 @@ tests:
           path: metadata.labels["integrena.io/bulkhead"]
           value: egress
         documentIndex: 11
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - ipBlock:
+                  cidr: 10.0.0.0/8
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: integrena-platform
+            ports:
+              - protocol: TCP
+                port: 443
+              - protocol: TCP
+                port: 9000
+        documentIndex: 11
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - ipBlock:
+                  cidr: 10.0.0.0/8
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: integrena-platform
+            ports:
+              - protocol: TCP
+                port: 9092
+              - protocol: TCP
+                port: 9093
+              - protocol: TCP
+                port: 9094
+              - protocol: TCP
+                port: 9098
+        documentIndex: 11
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - ipBlock:
+                  cidr: 10.0.0.0/8
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: integrena-platform
+            ports:
+              - protocol: TCP
+                port: 443
+              - protocol: TCP
+                port: 9000
+        documentIndex: 8
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - ipBlock:
+                  cidr: 10.0.0.0/8
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: integrena-platform
+            ports:
+              - protocol: TCP
+                port: 9092
+              - protocol: TCP
+                port: 9093
+              - protocol: TCP
+                port: 9094
+              - protocol: TCP
+                port: 9098
+        documentIndex: 8
 
   - it: restricts api and web ingress strictly to gatewayNamespaceSelector when gateway is enabled
     template: network-policy-bulkhead.yaml
