@@ -232,8 +232,8 @@ spec:
 {{- end }}
 {{- if .Values.workers.default.enabled }}
 ---
-# 8. Default-tier bulkhead: Egress ONLY to allowlisted external connector CIDRs (443/8443), PG, Temporal, OTel
-#    (In consolidated T0 mode tier=all, also includes objectStore, Polaris, and criticalExternalCidrs)
+# 8. Default-tier bulkhead: Egress ONLY to allowlisted external connector CIDRs (443/8443), PG, Object Store, optional Kafka (async callback/expiry publishing), Temporal, OTel
+#    (In consolidated T0 mode tier=all, also includes Polaris and criticalExternalCidrs)
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -250,11 +250,14 @@ spec:
     - Egress
   egress:
     {{- include "integrena-cell.netpol.egress.postgres" . | nindent 4 }}
+    {{- include "integrena-cell.netpol.egress.objectStore" . | nindent 4 }}
+    {{- if not (empty (trim .Values.endpoints.kafkaBootstrapServers)) }}
+    {{- include "integrena-cell.netpol.egress.kafka" . | nindent 4 }}
+    {{- end }}
     {{- include "integrena-cell.netpol.egress.cidrs" (dict "cidrs" .Values.security.egressExternalCidrs "ports" (list 443 8443)) | nindent 4 }}
     {{- include "integrena-cell.netpol.egress.temporal" . | nindent 4 }}
     {{- include "integrena-cell.netpol.egress.otel" . | nindent 4 }}
     {{- if eq (.Values.workers.default.tier | default "default") "all" }}
-    {{- include "integrena-cell.netpol.egress.objectStore" . | nindent 4 }}
     {{- include "integrena-cell.netpol.egress.polaris" . | nindent 4 }}
     {{- include "integrena-cell.netpol.egress.cidrs" (dict "cidrs" .Values.security.criticalExternalCidrs "ports" (list 443)) | nindent 4 }}
     {{- end }}
@@ -364,7 +367,7 @@ spec:
 {{- end }}
 {{- if .Values.workers.egress }}
 ---
-# 12. Dedicated Per-Connection Egress Bulkhead: Egress ONLY to allowlisted external CIDRs (443/8443), PG, Temporal, OTel
+# 12. Dedicated Per-Connection Egress Bulkhead: Egress ONLY to allowlisted external CIDRs (443/8443), PG, Object Store (Bronze ACK/payload archive), optional Kafka (terminal command outcomes), Temporal, OTel
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -381,6 +384,10 @@ spec:
     - Egress
   egress:
     {{- include "integrena-cell.netpol.egress.postgres" . | nindent 4 }}
+    {{- include "integrena-cell.netpol.egress.objectStore" . | nindent 4 }}
+    {{- if not (empty (trim .Values.endpoints.kafkaBootstrapServers)) }}
+    {{- include "integrena-cell.netpol.egress.kafka" . | nindent 4 }}
+    {{- end }}
     {{- include "integrena-cell.netpol.egress.cidrs" (dict "cidrs" .Values.security.egressExternalCidrs "ports" (list 443 8443)) | nindent 4 }}
     {{- include "integrena-cell.netpol.egress.temporal" . | nindent 4 }}
     {{- include "integrena-cell.netpol.egress.otel" . | nindent 4 }}
